@@ -20,7 +20,7 @@ set search_path = public, extensions
 as $$
 declare
   v_is_super  boolean;
-  v_existed   boolean;
+  v_existed   integer;
   v_event_name text;
 begin
   -- 1. Auth check: caller must be a super-admin. We accept email rather
