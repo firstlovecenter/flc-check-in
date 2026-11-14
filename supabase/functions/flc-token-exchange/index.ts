@@ -26,10 +26,17 @@
 
 import * as jose from 'https://esm.sh/jose@5.9.6'
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+const ALLOWED_ORIGINS = ['https://hineni.firstlovecenter.com', 'capacitor://localhost', 'https://localhost']
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') ?? ''
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  }
 }
 
 const CHURCH_LEVELS = [
@@ -69,11 +76,12 @@ const MEMBER_LOOKUP_QUERY = `
 // client gives up at 5s and falls back to anon; stop working shortly before.
 const GRAPH_TIMEOUT_MS = 4_500
 
-function json(body: Record<string, unknown>, status = 200): Response {
+function json(body: Record<string, unknown>, status = 200, req?: Request): Response {
+  const ch = req ? corsHeaders(req) : { 'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0], 'Vary': 'Origin' }
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...CORS_HEADERS,
+      ...ch,
       'Content-Type': 'application/json',
       // Minted tokens are per-user credentials — never cacheable.
       'Cache-Control': 'no-store',
@@ -130,7 +138,7 @@ Deno.serve(async (req) => {
     res = await handle(req)
   } catch (err) {
     console.error('[flc-token-exchange] unhandled:', err instanceof Error ? err.message : err)
-    res = json({ error: 'internal' }, 500)
+    res = json({ error: 'internal' }, 500, req)
   }
   if (req.method === 'POST') {
     console.log(JSON.stringify({
@@ -144,19 +152,19 @@ Deno.serve(async (req) => {
 })
 
 async function handle(req: Request): Promise<Response> {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
-  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, req)
 
   const graphqlUrl = Deno.env.get('FLC_GRAPHQL_URL')
   const exchangeSecret = Deno.env.get('EXCHANGE_JWT_SECRET')
-  if (!graphqlUrl || !exchangeSecret) return json({ error: 'not_configured' }, 503)
+  if (!graphqlUrl || !exchangeSecret) return json({ error: 'not_configured' }, 503, req)
 
   let token: string | null = null
   try {
     const body = await req.json()
     if (typeof body?.token === 'string') token = body.token
   } catch { /* no/invalid body */ }
-  if (!token) return json({ error: 'token_required' }, 400)
+  if (!token) return json({ error: 'token_required' }, 400, req)
 
   // Unverified decode — used only to know WHO to look up. Authority comes
   // from the graph accepting the token below; a tampered token is rejected
@@ -165,11 +173,11 @@ async function handle(req: Request): Promise<Response> {
   try {
     payload = jose.decodeJwt(token) as Record<string, unknown>
   } catch {
-    return json({ error: 'malformed_token' }, 400)
+    return json({ error: 'malformed_token' }, 400, req)
   }
   const userId = (payload.userId ?? payload.sub) as string | undefined
   const payloadEmail = typeof payload.email === 'string' ? payload.email.toLowerCase().trim() : ''
-  if (!userId) return json({ error: 'token_missing_user_id' }, 401)
+  if (!userId) return json({ error: 'token_missing_user_id' }, 401, req)
 
   // Introspect: the FLC API is the verifier.
   let gqlBody: { data?: { byId?: Member[]; byEmail?: Member[] }; errors?: Array<{ message?: string }> }
@@ -186,11 +194,11 @@ async function handle(req: Request): Promise<Response> {
       }),
       signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
     })
-    if (!res.ok) return json({ error: 'graph_unavailable' }, 503)
+    if (!res.ok) return json({ error: 'graph_unavailable' }, 503, req)
     gqlBody = await res.json()
   } catch (err) {
     const timedOut = err instanceof DOMException && err.name === 'TimeoutError'
-    return json({ error: timedOut ? 'graph_timeout' : 'graph_unavailable' }, 503)
+    return json({ error: timedOut ? 'graph_timeout' : 'graph_unavailable' }, 503, req)
   }
 
   if (gqlBody.errors?.length && !gqlBody.data) {
@@ -206,8 +214,8 @@ async function handle(req: Request): Promise<Response> {
     const isAuthRejection = gqlBody.errors.some(
       (e) => typeof e?.message === 'string' && /unauthenticated|forbidden/i.test(e.message),
     )
-    if (isAuthRejection) return json({ error: 'invalid_token' }, 401)
-    return json({ error: 'graph_error' }, 503)
+    if (isAuthRejection) return json({ error: 'invalid_token' }, 401, req)
+    return json({ error: 'graph_error' }, 503, req)
   }
 
   const member = gqlBody.data?.byId?.[0] ?? gqlBody.data?.byEmail?.[0] ?? null
@@ -225,7 +233,7 @@ async function handle(req: Request): Promise<Response> {
   const nowSec = Math.floor(Date.now() / 1000)
   const flcExp = typeof payload.exp === 'number' ? payload.exp : nowSec + 3600
   const exp = Math.min(flcExp, nowSec + 3600)
-  if (exp <= nowSec) return json({ error: 'token_expired' }, 401)
+  if (exp <= nowSec) return json({ error: 'token_expired' }, 401, req)
 
   const minted = await new jose.SignJWT({
     role: 'anon', // keeps existing `to anon` policies working — see header
@@ -243,5 +251,5 @@ async function handle(req: Request): Promise<Response> {
     .setExpirationTime(exp)
     .sign(new TextEncoder().encode(exchangeSecret))
 
-  return json({ access_token: minted, expires_at: exp })
+  return json({ access_token: minted, expires_at: exp }, 200, req)
 }

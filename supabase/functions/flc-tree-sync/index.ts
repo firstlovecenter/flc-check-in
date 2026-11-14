@@ -18,10 +18,17 @@
 // Secrets: FLC_GRAPHQL_URL (shared with flc-token-exchange). SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY are injected by the platform.
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+const ALLOWED_ORIGINS = ['https://hineni.firstlovecenter.com', 'capacitor://localhost', 'https://localhost']
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') ?? ''
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  }
 }
 
 const PAGE_SIZE = 250
@@ -90,10 +97,11 @@ class GraphError extends Error {
   constructor(message: string, readonly authRejected = false) { super(message) }
 }
 
-function json(body: Record<string, unknown>, status = 200): Response {
+function json(body: Record<string, unknown>, status = 200, req?: Request): Response {
+  const ch = req ? corsHeaders(req) : { 'Access-Control-Allow-Origin': ALLOWED_ORIGINS[0], 'Vary': 'Origin' }
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    headers: { ...ch, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   })
 }
 
@@ -199,7 +207,7 @@ async function resolveToken(req: Request, graphUrl: string): Promise<{ token: st
   if (!token && service && syncKey && req.headers.get('x-tree-sync-key') === syncKey) {
     return { token: service, by: 'service' }
   }
-  if (!token) return json({ ok: false, reason: 'token_required' }, 400)
+  if (!token) return json({ ok: false, reason: 'token_required' }, 400, req)
 
   // Caller must hold a Denomination edge: only that reach sees the whole tree.
   // The decode only tells us WHO to look up; the graph accepting the token in
@@ -212,28 +220,28 @@ async function resolveToken(req: Request, graphUrl: string): Promise<{ token: st
   } catch { /* malformed — handled below */ }
   const id = String(payload.userId ?? payload.sub ?? '')
   const email = typeof payload.email === 'string' ? payload.email.toLowerCase().trim() : ''
-  if (!id && !email) return json({ ok: false, reason: 'malformed_token' }, 400)
+  if (!id && !email) return json({ ok: false, reason: 'malformed_token' }, 400, req)
 
   try {
     const data = await gql<{ byId: any[]; byEmail: any[] }>(graphUrl, token, CALLER_QUERY, { id, email })
     const me = data.byId?.[0] ?? data.byEmail?.[0]
     const reach = (me?.leadsDenomination?.length ?? 0) + (me?.isAdminForDenomination?.length ?? 0)
-    if (!me || reach === 0) return json({ ok: false, reason: 'denomination_role_required' }, 403)
+    if (!me || reach === 0) return json({ ok: false, reason: 'denomination_role_required' }, 403, req)
     return { token, by: `member:${me.id}` }
   } catch (err) {
-    if (err instanceof GraphError && err.authRejected) return json({ ok: false, reason: 'invalid_token' }, 401)
-    return json({ ok: false, reason: 'graph_unavailable' }, 503)
+    if (err instanceof GraphError && err.authRejected) return json({ ok: false, reason: 'invalid_token' }, 401, req)
+    return json({ ok: false, reason: 'graph_unavailable' }, 503, req)
   }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
-  if (req.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405)
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
+  if (req.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405, req)
 
   const graphUrl = Deno.env.get('FLC_GRAPHQL_URL')
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!graphUrl || !supabaseUrl || !serviceKey) return json({ ok: false, reason: 'not_configured' }, 503)
+  if (!graphUrl || !supabaseUrl || !serviceKey) return json({ ok: false, reason: 'not_configured' }, 503, req)
 
   const started = performance.now()
   const who = await resolveToken(req, graphUrl)
@@ -246,7 +254,7 @@ Deno.serve(async (req) => {
     console.error('[flc-tree-sync] pull failed:', err instanceof Error ? err.message : err)
     const authRejected = err instanceof GraphError && err.authRejected
     return json({ ok: false, reason: authRejected ? 'invalid_token' : 'graph_pull_failed',
-                  detail: err instanceof Error ? err.message : String(err) }, authRejected ? 401 : 502)
+                  detail: err instanceof Error ? err.message : String(err) }, authRejected ? 401 : 502, req)
   }
   const pulledMs = Math.round(performance.now() - started)
 
@@ -287,5 +295,5 @@ Deno.serve(async (req) => {
     total_ms: Math.round(performance.now() - started),
   }
   console.log(JSON.stringify({ fn: 'flc-tree-sync', by: who.by, ...summary }))
-  return json(summary, res.ok && applied?.ok ? 200 : res.ok ? 409 : 500)
+  return json(summary, res.ok && applied?.ok ? 200 : res.ok ? 409 : 500, req)
 })

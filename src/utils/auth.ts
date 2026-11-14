@@ -464,9 +464,8 @@ export function enrichUser(payload) {
   // mattering the moment verifySuperPrivileges() or a login clears it; nothing
   // sets it any more.
   const email = (payload?.email || '').toLowerCase().trim()
-  const localOverride = readSuperFlag('superAdminOverride', email)
   const denominationAdmin = roles.includes('adminDenomination')
-  const superAdmin = roles.includes('superAdmin') || localOverride || denominationAdmin
+  const superAdmin = roles.includes('superAdmin') || denominationAdmin
   // superViewer is likewise no longer grantable — the superviewers allowlist was
   // its only source and it had no graph equivalent. The flag and every
   // downstream `isSuperViewer` branch are left in place (they simply evaluate
