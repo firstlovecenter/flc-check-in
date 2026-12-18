@@ -2,10 +2,50 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { createNeo4jHandler } from './api/neo4j-members.js'
+
+function localNeo4jDevPlugin(fullEnv) {
+  const handler = createNeo4jHandler({ env: fullEnv })
+  return {
+    name: 'local-neo4j-members-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/neo4j-members', async (req, res, next) => {
+        if (!['POST', 'OPTIONS'].includes(req.method || '')) {
+          return next()
+        }
+        try {
+          const chunks = []
+          for await (const chunk of req) chunks.push(chunk)
+          const raw = Buffer.concat(chunks).toString('utf8')
+          let parsedBody = {}
+          if (raw) {
+            try { parsedBody = JSON.parse(raw) } catch { parsedBody = {} }
+          }
+          const wrappedRes = {
+            setHeader: (k, v) => res.setHeader(k, v),
+            status: (code) => { res.statusCode = code; return wrappedRes },
+            json: (data) => {
+              res.setHeader('Content-Type', 'application/json')
+              res.end(JSON.stringify(data))
+              return wrappedRes
+            },
+            end: () => { res.end(); return wrappedRes },
+          }
+          await handler({ method: req.method, headers: req.headers, body: parsedBody }, wrappedRes)
+        } catch (err) {
+          res.statusCode = 500
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ error: err?.message || 'Dev proxy error' }))
+        }
+      })
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const fullEnv = loadEnv(mode, process.cwd(), '')
   // Strip the path off the configured GraphQL URL so the proxy target is the
   // origin only. The browser hits /flc-graphql (same-origin → no CORS); Vite
   // forwards to the real endpoint server-side.
@@ -27,6 +67,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      localNeo4jDevPlugin(fullEnv),
       react(),
       tailwindcss(),
       VitePWA({

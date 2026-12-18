@@ -1,5 +1,6 @@
-/** Pre-saved venue boundaries for FLC events.
- *  Used in the GeoFencePicker to snap the map to a known location in one tap.
+/** Pre-saved and custom venue boundaries for FLC events.
+ *  Used in the GeoFencePicker and CreateEventForm to snap the map & venue
+ *  name to a known location in one tap.
  *
  *  Two shapes, mirroring GeofenceInput:
  *    - circle:  one centre point + default radius (good for halls, simple sites)
@@ -24,6 +25,13 @@ export type PresetVenue =
       /** [lat, lng] pairs in vertex order. Min 3 points. */
       polygon: [number, number][]
     }
+
+export type SavedVenue = PresetVenue & {
+  isCustom?: boolean
+}
+
+export const CUSTOM_VENUES_STORAGE_KEY = 'flc:saved-venues:v1'
+export const FAVORITE_VENUES_STORAGE_KEY = 'flc:favorite-venues:v1'
 
 export const PRESET_VENUES: PresetVenue[] = [
   {
@@ -81,3 +89,100 @@ export const PRESET_VENUES: PresetVenue[] = [
     ],
   },
 ]
+
+export function venueCentroid(venue: PresetVenue): [number, number] {
+  if (venue.type === 'circle') {
+    return [venue.lat, venue.lng]
+  }
+  if (venue.polygon.length === 0) return [5.6037, -0.1870]
+  const sum = venue.polygon.reduce<[number, number]>(
+    (acc, [la, lo]) => [acc[0] + la, acc[1] + lo],
+    [0, 0],
+  )
+  return [sum[0] / venue.polygon.length, sum[1] / venue.polygon.length]
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null
+  } catch {
+    return null
+  }
+}
+
+export function loadCustomVenues(): SavedVenue[] {
+  const storage = safeStorage()
+  if (!storage) return []
+  try {
+    const raw = storage.getItem(CUSTOM_VENUES_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((item): item is SavedVenue => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string'))
+      .map((item) => ({ ...item, isCustom: true }))
+  } catch {
+    return []
+  }
+}
+
+export function saveCustomVenue(venue: SavedVenue): SavedVenue[] {
+  const existing = loadCustomVenues().filter((v) => v.id !== venue.id)
+  const next: SavedVenue[] = [{ ...venue, isCustom: true }, ...existing]
+  const storage = safeStorage()
+  try {
+    storage?.setItem(CUSTOM_VENUES_STORAGE_KEY, JSON.stringify(next))
+  } catch { /* ignore storage quota */ }
+  return next
+}
+
+export function deleteCustomVenue(id: string): SavedVenue[] {
+  const next = loadCustomVenues().filter((v) => v.id !== id)
+  const storage = safeStorage()
+  try {
+    storage?.setItem(CUSTOM_VENUES_STORAGE_KEY, JSON.stringify(next))
+  } catch { /* ignore */ }
+  return next
+}
+
+export function loadFavoriteVenueIds(): string[] {
+  const storage = safeStorage()
+  if (!storage) return []
+  try {
+    const raw = storage.getItem(FAVORITE_VENUES_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function toggleFavoriteVenueId(id: string): string[] {
+  const current = new Set(loadFavoriteVenueIds())
+  if (current.has(id)) current.delete(id)
+  else current.add(id)
+  const next = [...current]
+  const storage = safeStorage()
+  try {
+    storage?.setItem(FAVORITE_VENUES_STORAGE_KEY, JSON.stringify(next))
+  } catch { /* ignore */ }
+  return next
+}
+
+export function getAllSavedVenues(
+  favoriteIds: string[] = loadFavoriteVenueIds(),
+  customVenues: SavedVenue[] = loadCustomVenues(),
+): SavedVenue[] {
+  const favSet = new Set(favoriteIds)
+  const builtIns: SavedVenue[] = PRESET_VENUES.map((v) => ({ ...v, isCustom: false }))
+  const combined = [...builtIns, ...customVenues.map((v) => ({ ...v, isCustom: true }))]
+  return combined.sort((a, b) => {
+    const aFav = favSet.has(a.id) ? 0 : 1
+    const bFav = favSet.has(b.id) ? 0 : 1
+    if (aFav !== bFav) return aFav - bFav
+    const aCustom = a.isCustom ? 1 : 0
+    const bCustom = b.isCustom ? 1 : 0
+    return aCustom - bCustom
+  })
+}

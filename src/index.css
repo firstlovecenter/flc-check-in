@@ -682,3 +682,62 @@ html { scroll-behavior: smooth; }
   font-weight: 600;
   text-align: center;
 }
+
+/* ─── Tactile micro-interactions ─────────────────────────────────────────── */
+@keyframes hineni-handoff-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(4px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+.mi-skeleton-handoff {
+  animation: hineni-handoff-enter 220ms var(--ease-out) both;
+}
+
+@keyframes hineni-origin-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mi-origin-menu {
+  animation: hineni-origin-pop 180ms var(--ease-out) both;
+  will-change: transform, opacity;
+}
+
+@keyframes hineni-heart-droplet {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) rotate(var(--droplet-angle)) translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--droplet-angle)) translateY(-18px) scale(0.25);
+  }
+}
+
+.mi-heart-droplet {
+  animation: hineni-heart-droplet 460ms var(--ease-out) forwards;
+}
+
+@keyframes hineni-toggle-squash {
+  0% { transform: scaleX(1) scaleY(1); }
+  45% { transform: scaleX(1.26) scaleY(0.84); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+
+.mi-toggle-thumb--squash {
+  animation: hineni-toggle-squash 260ms var(--ease-out);
+}

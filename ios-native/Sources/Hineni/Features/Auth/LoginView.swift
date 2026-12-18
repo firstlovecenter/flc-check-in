@@ -1,0 +1,297 @@
+#if canImport(SwiftUI)
+import SwiftUI
+
+struct LoginView: View {
+    @EnvironmentObject private var appState: AppState
+
+    @State private var email = ""
+    @State private var password = ""
+    @State private var showPassword = false
+    @State private var isSubmitting = false
+    @State private var signInSuccess = false
+    @State private var errorMessage: String?
+    @State private var showForgotPassword = false
+    @State private var showPublicQR = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 24) {
+                    // Ambient brand header
+                    VStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(HineniTheme.brandPink.gradient)
+                                .frame(width: 72, height: 72)
+                                .shadow(color: HineniTheme.brandPink.opacity(0.35), radius: 14, x: 0, y: 6)
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 34))
+                                .foregroundStyle(.white)
+                        }
+                        Text("Hineni")
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(HineniTheme.foreground)
+                        Text("First Love Church Check-In")
+                            .font(.subheadline)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+                    .padding(.top, 28)
+
+                    HineniCard(padding: 20) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Leader Sign In")
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(HineniTheme.foreground)
+
+                            if let errorMessage {
+                                BannerAlert(kind: .error, message: errorMessage)
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Email")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                                TextField("leader@firstlovecenter.com", text: $email)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.emailAddress)
+                                    .textContentType(.emailAddress)
+                                    .padding(12)
+                                    .background(HineniTheme.secondarySurface)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Password")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                                HStack {
+                                    Group {
+                                        if showPassword {
+                                            TextField("Enter your password", text: $password)
+                                        } else {
+                                            SecureField("Enter your password", text: $password)
+                                        }
+                                    }
+                                    .textContentType(.password)
+                                    Button {
+                                        showPassword.toggle()
+                                    } label: {
+                                        Image(systemName: showPassword ? "eye.slash" : "eye")
+                                            .foregroundStyle(HineniTheme.mutedForeground)
+                                    }
+                                }
+                                .padding(12)
+                                .background(HineniTheme.secondarySurface)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+
+                            HStack {
+                                Spacer()
+                                Button("Forgot password?") {
+                                    showForgotPassword = true
+                                }
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(HineniTheme.brandPink)
+                            }
+
+                            ProgressMorphButton(
+                                state: signInSuccess ? .success : (isSubmitting ? .loading : .idle),
+                                idleTitle: "Sign In",
+                                loadingTitle: "Signing In…",
+                                successTitle: "Signed In",
+                                systemImage: "arrow.right.circle.fill",
+                                isDisabled: email.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty
+                            ) {
+                                Task { await submit() }
+                            }
+                        }
+                    }
+
+                    Button {
+                        showPublicQR = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "qrcode")
+                            Text("Open Venue QR / PIN Display")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HineniTheme.brandPink)
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 18)
+                        .background(HineniTheme.brandPink.opacity(0.1))
+                        .clipShape(Capsule())
+                    }
+
+                    Text("For First Love Church leaders & administrators.")
+                        .font(.caption)
+                        .foregroundStyle(HineniTheme.mutedForeground)
+                        .padding(.bottom, 20)
+                }
+                .padding(.horizontal, 20)
+            }
+            .background(HineniTheme.background.ignoresSafeArea())
+            .sheet(isPresented: $showForgotPassword) {
+                NavigationStack {
+                    ForgotPasswordView()
+                }
+            }
+            .sheet(isPresented: $showPublicQR) {
+                NavigationStack {
+                    QRDisplayView(initialEventId: nil)
+                }
+            }
+        }
+    }
+
+    private func submit() async {
+        errorMessage = nil
+        isSubmitting = true
+        defer { isSubmitting = false }
+        do {
+            try await appState.signIn(email: email, password: password)
+            signInSuccess = true
+            Haptics.success()
+        } catch {
+            Haptics.error()
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct ForgotPasswordView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var isSubmitting = false
+    @State private var statusMessage: String?
+    @State private var errorMessage: String?
+    @State private var showResetView = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Enter your First Love Church account email. We will send a reset token to your inbox.")
+                    .font(.subheadline)
+                    .foregroundStyle(HineniTheme.mutedForeground)
+                TextField("Email address", text: $email)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.emailAddress)
+            }
+
+            if let errorMessage {
+                Section {
+                    BannerAlert(kind: .error, message: errorMessage)
+                }
+            }
+            if let statusMessage {
+                Section {
+                    BannerAlert(kind: .success, message: statusMessage)
+                }
+            }
+
+            Section {
+                HineniPrimaryButton(
+                    title: "Send Reset Link",
+                    isLoading: isSubmitting,
+                    isDisabled: email.trimmingCharacters(in: .whitespaces).isEmpty
+                ) {
+                    Task { await send() }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+
+            Section {
+                Button("I already have a reset token") {
+                    showResetView = true
+                }
+            }
+        }
+        .navigationTitle("Forgot Password")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }
+            }
+        }
+        .navigationDestination(isPresented: $showResetView) {
+            ResetPasswordView()
+        }
+    }
+
+    private func send() async {
+        errorMessage = nil
+        statusMessage = nil
+        isSubmitting = true
+        defer { isSubmitting = false }
+        do {
+            try await AuthService.shared.forgotPassword(email: email)
+            statusMessage = "If an account exists for \(email), reset instructions have been sent."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct ResetPasswordView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var token = ""
+    @State private var newPassword = ""
+    @State private var confirmPassword = ""
+    @State private var isSubmitting = false
+    @State private var signInSuccess = false
+    @State private var errorMessage: String?
+    @State private var success = false
+
+    var body: some View {
+        Form {
+            Section("Reset Token") {
+                TextField("Paste token from email", text: $token)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            Section("New Password") {
+                SecureField("New password", text: $newPassword)
+                SecureField("Confirm new password", text: $confirmPassword)
+            }
+            if let errorMessage {
+                Section {
+                    BannerAlert(kind: .error, message: errorMessage)
+                }
+            }
+            if success {
+                Section {
+                    BannerAlert(kind: .success, message: "Password updated. You can now sign in.")
+                }
+            }
+            Section {
+                HineniPrimaryButton(
+                    title: "Update Password",
+                    isLoading: isSubmitting,
+                    isDisabled: token.isEmpty || newPassword.isEmpty || newPassword != confirmPassword
+                ) {
+                    Task { await reset() }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+        }
+        .navigationTitle("Reset Password")
+    }
+
+    private func reset() async {
+        errorMessage = nil
+        isSubmitting = true
+        defer { isSubmitting = false }
+        do {
+            try await AuthService.shared.resetPassword(token: token, newPassword: newPassword)
+            success = true
+            Haptics.success()
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+#endif

@@ -24,6 +24,12 @@
       ]
     }
   ],
+  "crons": [
+    {
+      "path": "/api/cron/sync-neo4j-tree",
+      "schedule": "0 0 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/flc-graphql",

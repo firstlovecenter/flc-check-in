@@ -16,6 +16,7 @@ import {
   getRiskyCheckInCount,
   type DashboardStats,
 } from '../../utils/supabaseCheckins'
+import { supabase } from '../../utils/supabase'
 import EventLiveHeader, { AttendanceBar } from './EventLiveHeader'
 import InlineScopeRollup from './InlineScopeRollup'
 import EventDashboardSkeleton from './EventDashboardSkeleton'
@@ -27,6 +28,7 @@ import { EmptyState } from '../layout/EmptyState'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
 import { Alert } from '../ui/alert'
+import { MagneticButton, SkeletonHandoff } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
 
 // Event status is checked separately from dashboard summary stats.
@@ -251,6 +253,39 @@ export default function EventDashboard({ eventId, capsOverride = null }: {
     return () => { cancelled = true; clearTimeout(timer) }
   }, [fetchDashboardStats, statsPollMs, refreshKey])
 
+  // Debounced Supabase Realtime listener — updates check-in counters and event
+  // state immediately on live changes while falling back cleanly to polling.
+  useEffect(() => {
+    if (!eventId) return
+    let statsDebounce: ReturnType<typeof setTimeout> | undefined
+    let eventDebounce: ReturnType<typeof setTimeout> | undefined
+    const channel = supabase
+      .channel(`dashboard:${eventId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'checkin_records', filter: `event_id=eq.${eventId}` },
+        () => {
+          clearTimeout(statsDebounce)
+          statsDebounce = setTimeout(() => { void fetchDashboardStats() }, 800)
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'checkin_events', filter: `id=eq.${eventId}` },
+        () => {
+          clearTimeout(eventDebounce)
+          eventDebounce = setTimeout(() => { setRefreshKey((k) => k + 1) }, 500)
+        },
+      )
+      .subscribe()
+
+    return () => {
+      clearTimeout(statsDebounce)
+      clearTimeout(eventDebounce)
+      void supabase.removeChannel(channel)
+    }
+  }, [eventId, fetchDashboardStats])
+
   // Present = has a check-in record for this event.
   const isCheckedIn = !!viewerCaps?.canCheckIn && !!dashboardStats?.viewer_checked_in
 
@@ -296,6 +331,7 @@ export default function EventDashboard({ eventId, capsOverride = null }: {
   return (
     <PageShell>
       <NavDrawer user={user} />
+      <SkeletonHandoff loading={false} skeleton={<EventDashboardSkeleton />}>
       <PageMain className='flex flex-col gap-4'>
         <PullToRefreshIndicator />
 
@@ -354,9 +390,13 @@ export default function EventDashboard({ eventId, capsOverride = null }: {
         <ChurchScopeSwitcher />
 
         {viewerCaps.canCheckIn && !isCheckedIn && event.status === 'ACTIVE' && (
-          <Button size='lg' className='w-full' onClick={() => navigate(`/checkin/${event.id}`, { viewTransition: true })}>
+          <MagneticButton
+            type='button'
+            className='btn-pill btn-primary min-h-12 w-full text-sm font-semibold'
+            onClick={() => navigate(`/checkin/${event.id}`, { viewTransition: true })}
+          >
             {t('events.checkInNow')}
-          </Button>
+          </MagneticButton>
         )}
         {viewerCaps.canCheckIn && isCheckedIn && (
           <Alert variant='success' className='text-center font-semibold'>
@@ -487,6 +527,7 @@ export default function EventDashboard({ eventId, capsOverride = null }: {
         )}
 
       </PageMain>
+      </SkeletonHandoff>
 
     </PageShell>
   )

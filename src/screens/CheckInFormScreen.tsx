@@ -10,6 +10,7 @@ import { Card, CardContent } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
+import { TabPillGlide } from '../components/ui/MicroInteractions'
 import { cn } from '../lib/utils'
 import GeofenceGuard from '../components/checkin/GeofenceGuard'
 import QRScanner from '../components/checkin/QRScanner'
@@ -247,18 +248,15 @@ export default function CheckInFormScreen() {
             {submitError && <Alert variant='destructive' className='mb-4 text-center'>{submitError}</Alert>}
 
             {event.allowed_check_in_methods.filter((m) => m !== 'MANUAL').length > 1 && (
-              <div className='tab-bar mb-5'>
-                {event.allowed_check_in_methods.filter((m) => m !== 'MANUAL').map((m) => (
-                  <button
-                    key={m}
-                    type='button'
-                    onClick={() => { setActiveTab(m); setSubmitError(null) }}
-                    className={cn('tab-item', activeTab === m && 'tab-item--active')}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
+              <TabPillGlide
+                className='mb-5'
+                ariaLabel='Check-in method'
+                value={activeTab}
+                onChange={(m) => { setActiveTab(m); setSubmitError(null) }}
+                options={event.allowed_check_in_methods
+                  .filter((m) => m !== 'MANUAL')
+                  .map((m) => ({ value: m, label: m }))}
+              />
             )}
 
             {activeTab === 'QR' && (

@@ -7,6 +7,7 @@ import GeoFencePicker from './GeoFencePicker'
 import CheckInAdminControls from './CheckInAdminControls'
 import RefreshEligibleList from './RefreshEligibleList'
 import { Alert } from '../ui/alert'
+import { ProgressMorphButton } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
 import { getEvent, updateEvent, resetPin } from '../../utils/supabaseCheckins'
 import { allowedRolesForScope } from '../../utils/membersApi'
@@ -277,14 +278,21 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
             {geofence?.type === 'circle' ? t('editEvent.geofenceCircle', { radius: geofence.radiusM }) : t('editEvent.geofencePolygon', { count: geofence?.polygon?.length || 0 })}
           </p>
         ) : (
-          geofence && <GeoFencePicker value={geofence} onChange={setGeofence} />
+          geofence && (
+            <GeoFencePicker
+              value={geofence}
+              onChange={setGeofence}
+              currentVenueName={venueName}
+              onVenueNameSelect={(picked) => setVenueName(picked)}
+            />
+          )
         )}
       </Section>
 
       {error && <Alert variant='destructive' className='text-center'>{error}</Alert>}
       {saved && <Alert variant='success' className='text-center'>{t('common.saved')}</Alert>}
 
-      <div className='flex gap-2'>
+      <div className='flex items-center gap-2'>
         <button
           type='button'
           onClick={() => navigate(`/events/${eventId}`)}
@@ -292,13 +300,16 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
         >
           {t('common.cancel')}
         </button>
-        <button
-          type='submit'
-          disabled={saving}
-          className='btn-pill btn-primary flex-1 py-3 text-sm font-semibold cursor-pointer disabled:opacity-50'
-        >
-          {saving ? t('common.saving') : t('common.saveChanges')}
-        </button>
+        <div className='flex-1'>
+          <ProgressMorphButton
+            type='submit'
+            status={saved ? 'success' : saving ? 'loading' : 'idle'}
+            idleLabel={t('common.saveChanges')}
+            loadingLabel={t('common.saving')}
+            successLabel={t('common.saved', 'Saved')}
+            className='min-h-11 py-3 text-sm'
+          />
+        </div>
       </div>
     </form>
   )

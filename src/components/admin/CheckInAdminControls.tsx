@@ -16,6 +16,7 @@ import { Button } from '../ui/button'
 import { Alert } from '../ui/alert'
 import { Modal } from '../ui/modal'
 import { Input } from '../ui/input'
+import { HoldToConfirmButton } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
 import type { CheckinEventRow } from '../../types/app'
 
@@ -242,9 +243,13 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
               <Button type='button' variant='outline' className='flex-1' onClick={() => setConfirmAction(null)}>
                 {t('common.cancel')}
               </Button>
-              <Button type='button' variant='destructive' className='flex-1' onClick={doEnd}>
-                {t('events.controls.endConfirmBtn')}
-              </Button>
+              <HoldToConfirmButton
+                label={`Hold: ${t('events.controls.endConfirmBtn')}`}
+                holdingLabel='Ending…'
+                tone='destructive'
+                className='flex-1'
+                onConfirm={doEnd}
+              />
             </div>
           </>
         )}
@@ -293,15 +298,14 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
               >
                 {t('common.cancel')}
               </Button>
-              <Button
-                type='button'
-                variant='destructive'
+              <HoldToConfirmButton
+                label={`Hold: ${t('events.controls.deleteConfirmBtn')}`}
+                holdingLabel='Deleting…'
+                tone='destructive'
                 className='flex-1'
                 disabled={deleteConfirmText !== 'DELETE'}
-                onClick={doDelete}
-              >
-                {t('events.controls.deleteConfirmBtn')}
-              </Button>
+                onConfirm={doDelete}
+              />
             </div>
           </>
         )}

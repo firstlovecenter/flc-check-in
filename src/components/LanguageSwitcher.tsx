@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './ui/button'
+import { OriginAwareMenu } from './ui/MicroInteractions'
 import { useLanguage } from '../hooks/useLanguage'
 import { cn } from '../lib/utils'
 
@@ -112,46 +113,43 @@ export default function LanguageSwitcher({
         </Button>
       )}
 
-      {open && (
-        <div
-          id={listId}
-          role='listbox'
-          aria-label={t('language.ariaLabel')}
-          className={cn(
-            'absolute z-[1090] w-56 rounded-2xl border border-border bg-card p-2 shadow-lg',
-            side === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
-            align === 'end' ? 'right-0' : 'left-0',
-          )}
-        >
-          <p className='px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground'>
-            {t('language.menuLabel')}
-          </p>
-          <ul className='m-0 list-none space-y-0.5 p-0'>
-            {languages.map((lang) => {
-              const selected = lang.code === language
-              return (
-                <li key={lang.code}>
-                  <button
-                    type='button'
-                    role='option'
-                    aria-selected={selected}
-                    onClick={() => pick(lang.code)}
-                    className={cn(
-                      'flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-sm transition-colors',
-                      selected
-                        ? 'bg-secondary font-medium text-foreground'
-                        : 'text-foreground hover:bg-secondary/70',
-                    )}
-                  >
-                    <span className='flex-1 text-left'>{lang.nativeName}</span>
-                    {selected && <CheckIcon className='shrink-0 text-primary' />}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
+      <OriginAwareMenu
+        open={open}
+        id={listId}
+        role='listbox'
+        ariaLabel={t('language.ariaLabel')}
+        side={side}
+        align={align}
+        className='w-56'
+      >
+        <p className='px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground'>
+          {t('language.menuLabel')}
+        </p>
+        <ul className='m-0 list-none space-y-0.5 p-0'>
+          {languages.map((lang) => {
+            const selected = lang.code === language
+            return (
+              <li key={lang.code}>
+                <button
+                  type='button'
+                  role='option'
+                  aria-selected={selected}
+                  onClick={() => pick(lang.code)}
+                  className={cn(
+                    'flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-sm transition-colors',
+                    selected
+                      ? 'bg-secondary font-medium text-foreground'
+                      : 'text-foreground hover:bg-secondary/70',
+                  )}
+                >
+                  <span className='flex-1 text-left'>{lang.nativeName}</span>
+                  {selected && <CheckIcon className='shrink-0 text-primary' />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </OriginAwareMenu>
     </div>
   )
 }

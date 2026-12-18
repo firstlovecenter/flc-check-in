@@ -32,6 +32,7 @@ import {
 } from './membersApi.queries.js'
 import { createBoundedFetch, isAuthFailure, isNetworkError } from './network'
 import { apiOrigin } from './apiOrigin'
+import { callNeo4jProxy } from './neo4jClient'
 import { toast } from '../components/Toast'
 
 function graphqlEndpoint() {
@@ -409,6 +410,12 @@ export async function resolveCurrentMember(user) {
   if (memberByUserPending.has(cacheKey)) return memberByUserPending.get(cacheKey)
 
   const p = (async () => {
+    const proxy = await callNeo4jProxy<{ member?: any }>('resolveCurrentMember', {
+      userId: user.userId || '',
+      email: user.email || '',
+    })
+    if (proxy?.member) return proxy.member
+
     if (user.userId && user.email) {
       return getMemberByIdOrEmail(user.userId, user.email)
     }
@@ -468,9 +475,15 @@ export async function getMembersInScope({ level, churchId }): Promise<any[]> {
   const query = SCOPE_QUERIES[level]
   if (!query) throw new Error(`No scope query for level: ${level}`)
 
-  const p = gqlRequest(query, { churchId })
-    .then((data: any) => {
-      const result: any[] = (data?.members || []).filter(isLeaderOrAdmin)
+  const p = (async () => {
+    const proxy = await callNeo4jProxy<{ members?: any[] }>('getMembersInScope', { level, churchId })
+    if (Array.isArray(proxy?.members)) {
+      return proxy.members.filter(isLeaderOrAdmin)
+    }
+    const data: any = await gqlRequest(query, { churchId })
+    return (data?.members || []).filter(isLeaderOrAdmin)
+  })()
+    .then((result: any[]) => {
       scopeMembersCache.set(key, { data: result, ts: Date.now() })
       scopeMembersPending.delete(key)
       return result
@@ -688,6 +701,18 @@ export async function getChurchAncestors({ level, id }) {
     ancestorCache.set(key, { data: result, ts: Date.now() })
     return result
   }
+
+  const proxy = await callNeo4jProxy<{ ancestors?: Array<{ level: string; id: string; name?: string | null }> }>(
+    'getChurchAncestors',
+    { level, id },
+  )
+  if (Array.isArray(proxy?.ancestors) && proxy.ancestors.length > 0) {
+    const chain = proxy.ancestors.map((n) => ({ level: n.level, id: n.id, name: n.name || '?' }))
+    cacheHierarchyChain(chain)
+    ancestorCache.set(key, { data: chain, ts: Date.now() })
+    return chain
+  }
+
   const query = ANCESTOR_QUERIES[level]
   if (!query) return [{ level, id, name: '?' }]
 
@@ -953,6 +978,13 @@ export async function countChildScopes({ level, id }: { level: string; id: strin
 // appear (member-profile grouping misses oversights/campuses with no eligible
 // members).
 export async function getChildChurches({ level, id }: { level: string; id: string }): Promise<{ id: string; name: string }[]> {
+  const proxy = await callNeo4jProxy<{ churches?: { id: string; name: string }[] }>('getChildChurches', { level, id })
+  if (Array.isArray(proxy?.churches)) {
+    const children = proxy.churches.map((c) => ({ id: c.id, name: c.name }))
+    cacheHierarchyChildren({ level, id }, childScopeLevel(level), children)
+    return children
+  }
+
   const query = CHILD_LIST_QUERIES[level as keyof typeof CHILD_LIST_QUERIES]
   if (!query) return []
   const data = await gqlRequest<Record<string, { id: string; name: string }[]>>(query, { id })
@@ -990,18 +1022,33 @@ export async function getChildScopeLeaders(
   if (hit && Date.now() - hit.ts < SCOPE_MEMBERS_TTL) return hit.data
   if (childLeadersPending.has(key)) return childLeadersPending.get(key)!
 
-  const p = gqlRequest<{ members: any[] }>(entry.query, { id })
-    .then((data) => {
+  const p = (async () => {
+    const proxy = await callNeo4jProxy<{
+      leaders?: Array<{ churchId: string; id: string; name: string; pictureUrl?: string | null }>
+    }>('getChildScopeLeaders', { level, id })
+    if (Array.isArray(proxy?.leaders)) {
       const map = new Map<string, ChildScopeLeader>()
-      for (const m of data?.members || []) {
-        if (!isLeaderOrAdmin(m)) continue
-        const name = [m.firstName, m.lastName].filter(Boolean).join(' ')
-        for (const led of m[entry.ledField] || []) {
-          if (led?.id && !map.has(led.id)) {
-            map.set(led.id, { id: m.id, name, pictureUrl: m.pictureUrl || null })
-          }
+      for (const l of proxy.leaders) {
+        if (l?.churchId && l?.id && !map.has(l.churchId)) {
+          map.set(l.churchId, { id: l.id, name: l.name, pictureUrl: l.pictureUrl || null })
         }
       }
+      return map
+    }
+    const data = await gqlRequest<{ members: any[] }>(entry.query, { id })
+    const map = new Map<string, ChildScopeLeader>()
+    for (const m of data?.members || []) {
+      if (!isLeaderOrAdmin(m)) continue
+      const name = [m.firstName, m.lastName].filter(Boolean).join(' ')
+      for (const led of m[entry.ledField] || []) {
+        if (led?.id && !map.has(led.id)) {
+          map.set(led.id, { id: m.id, name, pictureUrl: m.pictureUrl || null })
+        }
+      }
+    }
+    return map
+  })()
+    .then((map) => {
       childLeadersCache.set(key, { data: map, ts: Date.now() })
       childLeadersPending.delete(key)
       return map
@@ -1037,6 +1084,14 @@ export interface ChurchSearchResult {
 export async function searchChurches(q: string, limit = 8): Promise<ChurchSearchResult[]> {
   const query = (q || '').trim()
   if (query.length < 2) return []
+
+  const proxy = await callNeo4jProxy<{ churches?: ChurchSearchResult[] }>('searchChurches', { query, limit })
+  if (Array.isArray(proxy?.churches)) {
+    const out = proxy.churches.filter((r) => Boolean(r?.id))
+    out.sort((a, b) => (SEARCH_LEVEL_ORDER[a.level] ?? 9) - (SEARCH_LEVEL_ORDER[b.level] ?? 9))
+    return out
+  }
+
   const titleCase = query.charAt(0).toUpperCase() + query.slice(1)
   const data = await gqlRequest<Record<string, { id: string; name: string }[]>>(
     SEARCH_CHURCHES, { q: titleCase, qLower: query.toLowerCase(), limit },
@@ -1102,17 +1157,21 @@ export async function searchMembersByName(
   if (hit && Date.now() - hit.ts < SEARCH_TTL) return hit.data
   if (searchPending.has(cacheKey)) return searchPending.get(cacheKey)!
 
-  // Schema only has case-sensitive _CONTAINS/_STARTS_WITH, so pass both the
-  // original and a title-cased version to catch "samuel" → "Samuel" mismatches.
-  const titleCase = query.charAt(0).toUpperCase() + query.slice(1)
-  const document = lean ? SEARCH_MEMBERS_BY_NAME_LEAN : SEARCH_MEMBERS_BY_NAME
-  const p = gqlRequest<{ members: any[] }>(document, {
-    q: titleCase,
-    qLower: query.toLowerCase(),
-    limit,
-  })
-    .then((data) => {
-      const result = (data?.members || []).filter(isLeaderOrAdmin)
+  const p = (async () => {
+    const proxy = await callNeo4jProxy<{ members?: any[] }>('searchMembers', { query, limit })
+    if (Array.isArray(proxy?.members)) {
+      return proxy.members.filter(isLeaderOrAdmin)
+    }
+    const titleCase = query.charAt(0).toUpperCase() + query.slice(1)
+    const document = lean ? SEARCH_MEMBERS_BY_NAME_LEAN : SEARCH_MEMBERS_BY_NAME
+    const data = await gqlRequest<{ members: any[] }>(document, {
+      q: titleCase,
+      qLower: query.toLowerCase(),
+      limit,
+    })
+    return (data?.members || []).filter(isLeaderOrAdmin)
+  })()
+    .then((result) => {
       searchCache.set(cacheKey, { data: result, ts: Date.now() })
       searchPending.delete(cacheKey)
       return result

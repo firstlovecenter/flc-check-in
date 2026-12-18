@@ -28,6 +28,11 @@ dist-ssr
 reports
 supabase/.temp/
 scripts
+!ios-native/scripts/
+!ios-native/scripts/sync-config.sh
+!ios-native/scripts/usbmuxd-bridge.py
+!ios-native/scripts/install-iphone-wsl.sh
+!ios-native/scripts/remote-test-iphone-wsl.sh
 .tmp-flc-*.json
 .tmp-flc-token.txt
 .claude/settings.local.json

@@ -23,6 +23,7 @@ import {
   getMembersInScope,
   memberToProfileRow,
 } from './membersApi'
+import { callNeo4jProxy } from './neo4jClient'
 import {
   snapshotEventScopeMembers,
   bulkUpsertMemberProfiles,
@@ -58,6 +59,12 @@ export async function snapshotEventScopeFromGraph(input: {
   groupIds?: string[]
 }): Promise<SnapshotResult> {
   const { eventId, scopes = [], groupIds = [] } = input
+
+  // Refresh the canonical Supabase tree mirror in parallel with scope snapshotting
+  // so newly promoted leaders / hierarchy transfers take effect immediately
+  // without waiting for the midnight cron (best-effort & cooldown-protected).
+  const treeSyncPromise = callNeo4jProxy('syncTreeNow', { reason: 'event_snapshot' }, 20_000)
+    .catch(() => null)
 
   const previousCount = await countEventScopeMembers(eventId).catch(() => 0)
 
@@ -95,6 +102,7 @@ export async function snapshotEventScopeFromGraph(input: {
     // answer eligibility — writing ids without them would leave the new members
     // in the snapshot but ineligible.
     profileRows.length ? bulkUpsertMemberProfiles(profileRows) : Promise.resolve(),
+    treeSyncPromise,
   ])
 
   return { memberCount: memberIds.length, previousCount }

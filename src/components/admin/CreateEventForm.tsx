@@ -17,6 +17,8 @@ import {
 import type { GeofenceInput } from '../../types/app'
 import { cn } from '../../lib/utils'
 import { useChurchFocus } from '../../contexts/ChurchFocusContext'
+import { getAllSavedVenues, type SavedVenue } from '../../data/venues'
+import { ProgressMorphButton, SquashToggle } from '../ui/MicroInteractions'
 
 interface AdminScope { level: string; id: string; name: string }
 
@@ -79,6 +81,7 @@ export default function CreateEventForm() {
   const [isPublic, setIsPublic] = useState(true)
 
   const [submitting, setSubmitting] = useState(false)
+  const [submitSuccess, setSubmitSuccess] = useState(false)
   const [submitProgress, setSubmitProgress] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState(0)
@@ -353,6 +356,8 @@ export default function CreateEventForm() {
           // "Refresh eligible list" from the edit page to build the snapshot.
         }
       }
+      setSubmitSuccess(true)
+      await new Promise((r) => setTimeout(r, 320))
       navigate(`/admin/events/${firstEventId}`, { replace: true })
     } catch (err: any) {
       setError(err.message || t('createEvent.errors.createFailed'))
@@ -408,6 +413,33 @@ export default function CreateEventForm() {
           <input type='text' value={venueName} onChange={(e) => setVenueName(e.target.value)}
             className='input-field'
             placeholder={t('createEvent.fields.venuePlaceholder')} />
+          <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
+            <span className='text-[11px] font-medium text-muted-foreground'>Saved locations:</span>
+            {getAllSavedVenues().map((v: SavedVenue) => {
+              const active = venueName.trim().toLowerCase() === v.name.toLowerCase()
+              return (
+                <button
+                  key={v.id}
+                  type='button'
+                  onClick={() => {
+                    setVenueName(v.name)
+                    if (v.type === 'circle') {
+                      setGeofence({ type: 'circle', centerLat: v.lat, centerLng: v.lng, radiusM: v.defaultRadiusM })
+                    } else {
+                      setGeofence({ type: 'polygon', polygon: v.polygon })
+                    }
+                  }}
+                  className={cn(
+                    'chip cursor-pointer px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal transition-colors',
+                    active && 'bg-primary text-primary-foreground',
+                  )}
+                >
+                  <span className='mr-1 opacity-70'>{v.type === 'polygon' ? '⬡' : '●'}</span>
+                  {v.name}
+                </button>
+              )
+            })}
+          </div>
         </Field>
       </Section>
 
@@ -662,7 +694,12 @@ export default function CreateEventForm() {
       </Section>}
 
       <Section title={t('createEvent.sections.geofence')}>
-        <GeoFencePicker value={geofence} onChange={setGeofence} />
+        <GeoFencePicker
+          value={geofence}
+          onChange={setGeofence}
+          currentVenueName={venueName}
+          onVenueNameSelect={(picked) => setVenueName(picked)}
+        />
       </Section>
       </fieldset>
 
@@ -691,39 +728,12 @@ export default function CreateEventForm() {
 
       {isSuperAdmin && (
         <Section title={t('createEvent.sections.visibility')}>
-          <button
-            type='button'
-            onClick={() => setIsPublic((v) => !v)}
-            className={cn(
-              'flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-colors',
-              isPublic ? 'border-primary bg-secondary' : 'border-border bg-secondary',
-            )}
-          >
-            <div>
-              <p className='m-0 text-sm font-semibold text-foreground'>
-                {isPublic ? t('createEvent.visibility.publicTitle') : t('createEvent.visibility.privateTitle')}
-              </p>
-              <p className='m-0 mt-0.5 text-xs text-muted-foreground'>
-                {isPublic
-                  ? t('createEvent.visibility.publicBody')
-                  : t('createEvent.visibility.privateBody')}
-              </p>
-            </div>
-            <div
-              className={cn(
-                'relative h-6 w-11 shrink-0 rounded-full transition-colors',
-                isPublic ? 'bg-primary' : 'bg-border',
-              )}
-              aria-hidden
-            >
-              <div
-                className={cn(
-                  'absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white transition-[left]',
-                  isPublic ? 'left-[23px]' : 'left-0.5',
-                )}
-              />
-            </div>
-          </button>
+          <SquashToggle
+            checked={isPublic}
+            onChange={setIsPublic}
+            label={isPublic ? t('createEvent.visibility.publicTitle') : t('createEvent.visibility.privateTitle')}
+            description={isPublic ? t('createEvent.visibility.publicBody') : t('createEvent.visibility.privateBody')}
+          />
         </Section>
       )}
 
@@ -746,23 +756,23 @@ export default function CreateEventForm() {
         </div>
       </Section>
 
-      <button
+      <ProgressMorphButton
         type='submit'
+        status={submitSuccess ? 'success' : submitting ? 'loading' : 'idle'}
         disabled={
-          submitting ||
           (isSuperAdmin && superMode === 'churches' && superScopes.length === 0) ||
           (isSuperAdmin && superMode === 'group' && (selectedGroupIds.length === 0 || !selectedScope)) ||
           (!isSuperAdmin && !selectedScope)
           || (!isSuperAdmin && !selectedTargetScope)
         }
-        className='btn-pill btn-primary w-full py-4 font-semibold disabled:opacity-50 cursor-pointer'
-      >
-        {submitting
-          ? (submitProgress || t('createEvent.creating'))
-          : recurrencePattern !== 'none'
+        idleLabel={
+          recurrencePattern !== 'none'
             ? t('createEvent.createMultiple', { count: Math.max(2, Number(recurrenceCount)) })
-            : t('createEvent.createSingle')}
-      </button>
+            : t('createEvent.createSingle')
+        }
+        loadingLabel={submitProgress || t('createEvent.creating')}
+        successLabel='Event Created'
+      />
       </fieldset>
 
       <div className='sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur-xl lg:bottom-4'>

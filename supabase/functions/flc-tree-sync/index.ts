@@ -1,22 +1,23 @@
 // flc-tree-sync — mirrors the FL Admin Portal church tree and servant edges
 // into graph_churches / graph_members / graph_servant_edges (migration 046).
 //
-// Why a server function, and why the caller's token
-// -------------------------------------------------
-// The portal filters every church read by the caller's servant edges
-// (`@churchScoped` → allowedChurchIds). Only a token whose edges reach the
-// Denomination sees the whole tree. Browsers used to write Hineni's copy from
-// whatever slice their user could see; this function is now the ONLY writer,
-// and it refuses callers without a denomination-level edge. The SQL apply
-// additionally refuses a snapshot much smaller than what is stored, so a
-// partial view can never end edges it could not see.
+// Data sources (in priority order):
+//   1. Direct read-only Neo4j Query API v2 (`NEO4J_URI` / `NEO4J_HTTP_URL`,
+//      `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`). Pulls the full church
+//      spine, active servant edges, and leader profiles in 3 parallel Cypher
+//      queries (~1–2 s total) with `accessMode: "READ"`.
+//   2. Fallback: FLC GraphQL (`FLC_GRAPHQL_URL`) paginated pull if Neo4j secrets
+//      are not configured.
 //
-// When the portal team issues Hineni a read-only service token, set it as
-// FLC_SERVICE_TOKEN and schedule this function; the caller check is then
-// skipped for scheduled runs (see resolveToken).
+// Auth:
+//   - Scheduled cron runs authenticate with `x-tree-sync-key` (`TREE_SYNC_KEY`).
+//   - Manual admin runs send a caller FLC JWT verified to hold a Denomination
+//     role edge (`leadsDenomination` or `isAdminForDenomination`).
 //
-// Secrets: FLC_GRAPHQL_URL (shared with flc-token-exchange). SUPABASE_URL and
-// SUPABASE_SERVICE_ROLE_KEY are injected by the platform.
+// Secrets:
+//   NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, NEO4J_DATABASE (optional: NEO4J_HTTP_URL)
+//   FLC_GRAPHQL_URL, FLC_SERVICE_TOKEN, TREE_SYNC_KEY
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY (for token check)
 
 const ALLOWED_ORIGINS = ['https://hineni.firstlovecenter.com', 'capacitor://localhost', 'https://localhost']
 
@@ -25,7 +26,7 @@ function corsHeaders(req: Request): Record<string, string> {
   const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
   return {
     'Access-Control-Allow-Origin': allowedOrigin,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tree-sync-key',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
   }
@@ -46,6 +47,23 @@ interface MemberRow {
 }
 interface EdgeRow { member_id: string; church_id: string; level: Level; edge_type: EdgeType }
 
+interface Neo4jConfig {
+  queryUrl: string
+  user: string
+  password: string
+}
+
+const SPINE_LABELS = ['Denomination', 'Oversight', 'Campus', 'Stream', 'Council', 'Governorship', 'Bacenta'] as const
+const LABEL_TO_LEVEL: Record<string, Level> = {
+  Denomination: 'denomination',
+  Oversight: 'oversight',
+  Campus: 'campus',
+  Stream: 'stream',
+  Council: 'council',
+  Governorship: 'governorship',
+  Bacenta: 'bacenta',
+}
+
 // Root list field, and the field naming each level's parent (portal SDL).
 const LEVELS: Array<{ level: Level; root: string; parent: string | null; extra?: string }> = [
   { level: 'denomination', root: 'denominations', parent: null },
@@ -54,12 +72,9 @@ const LEVELS: Array<{ level: Level; root: string; parent: string | null; extra?:
   { level: 'stream',       root: 'streams',       parent: 'campus' },
   { level: 'council',      root: 'councils',      parent: 'stream' },
   { level: 'governorship', root: 'governorships', parent: 'council' },
-  // DEPUTY_LEADS is only exposed from the Bacenta side (Bacenta.deputyLeader).
   { level: 'bacenta',      root: 'bacentas',      parent: 'governorship', extra: 'labels deputyLeader { id }' },
 ]
 
-// Member-side edge lists: field → (level, edge type). No isAdminForBacenta —
-// the portal has no Bacenta admin role (edgeToRole returns null for it).
 const MEMBER_EDGES: Array<{ field: string; level: Level; type: EdgeType }> = [
   { field: 'leadsBacenta',           level: 'bacenta',      type: 'LEADS' },
   { field: 'leadsGovernorship',      level: 'governorship', type: 'LEADS' },
@@ -105,6 +120,170 @@ function json(body: Record<string, unknown>, status = 200, req?: Request): Respo
   })
 }
 
+function normalizeNeo4jHttpUrl(rawUri?: string | null, database = 'neo4j', explicitHttpUrl?: string | null): string | null {
+  const db = encodeURIComponent((database || 'neo4j').trim() || 'neo4j')
+  if (explicitHttpUrl && explicitHttpUrl.trim()) {
+    try {
+      const explicit = new URL(explicitHttpUrl.trim())
+      if (!['https:', 'http:'].includes(explicit.protocol)) return null
+      if (/\/db\/[^/]+\/query\/v2\/?$/i.test(explicit.pathname)) {
+        return explicit.toString().replace(/\/$/, '')
+      }
+      return `${explicit.origin}/db/${db}/query/v2`
+    } catch {
+      return null
+    }
+  }
+  if (!rawUri || !rawUri.trim()) return null
+  try {
+    const schemeFixed = rawUri.trim()
+      .replace(/^neo4j\+s:\/\//i, 'https://')
+      .replace(/^bolt\+s:\/\//i, 'https://')
+      .replace(/^neo4j\+ssc:\/\//i, 'https://')
+      .replace(/^bolt\+ssc:\/\//i, 'https://')
+      .replace(/^neo4j:\/\//i, 'http://')
+      .replace(/^bolt:\/\//i, 'http://')
+    const url = new URL(schemeFixed)
+    if (!['https:', 'http:'].includes(url.protocol)) return null
+    const isAura = url.hostname.toLowerCase().endsWith('.databases.neo4j.io')
+    if (isAura) {
+      if (url.port === '7687') url.port = ''
+    } else if (url.port === '7687') {
+      url.port = url.protocol === 'https:' ? '7473' : '7474'
+    }
+    return `${url.origin}/db/${db}/query/v2`
+  } catch {
+    return null
+  }
+}
+
+function getNeo4jConfig(): Neo4jConfig | null {
+  const queryUrl = normalizeNeo4jHttpUrl(
+    Deno.env.get('NEO4J_URI'),
+    Deno.env.get('NEO4J_DATABASE') || 'neo4j',
+    Deno.env.get('NEO4J_HTTP_URL'),
+  )
+  const user = Deno.env.get('NEO4J_USER')?.trim()
+  const password = Deno.env.get('NEO4J_PASSWORD')?.trim()
+  if (!queryUrl || !user || !password) return null
+  return { queryUrl, user, password }
+}
+
+async function runNeo4jQuery<T = Record<string, unknown>>(
+  cfg: Neo4jConfig,
+  statement: string,
+  parameters: Record<string, unknown> = {},
+): Promise<T[]> {
+  const auth = btoa(`${cfg.user}:${cfg.password}`)
+  const res = await fetch(cfg.queryUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+    body: JSON.stringify({ statement, parameters, accessMode: 'READ' }),
+    signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+  })
+  const payload = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new GraphError(payload?.errors?.[0]?.message || `neo4j HTTP ${res.status}`)
+  }
+  if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+    throw new GraphError(String(payload.errors[0]?.message ?? 'neo4j query error'))
+  }
+  const fields: string[] = payload?.data?.fields ?? []
+  const values: unknown[][] = payload?.data?.values ?? []
+  return values.map((row) => {
+    const obj: Record<string, unknown> = {}
+    for (let i = 0; i < fields.length; i++) obj[fields[i]] = row[i]
+    return obj as T
+  })
+}
+
+async function pullSnapshotFromNeo4j(cfg: Neo4jConfig) {
+  const churchCypher = `
+    MATCH (c)
+    WHERE c:Denomination OR c:Oversight OR c:Campus OR c:Stream OR c:Council OR c:Governorship OR c:Bacenta
+    OPTIONAL MATCH (p)-[:HAS]->(c)
+    WHERE p:Denomination OR p:Oversight OR p:Campus OR p:Stream OR p:Council OR p:Governorship
+    RETURN c.id AS id, c.name AS name, labels(c) AS labels, p.id AS parent_id
+  `
+  const edgeCypher = `
+    MATCH (m:Member)-[r:LEADS|DEPUTY_LEADS|IS_ADMIN_FOR]->(c)
+    WHERE NOT (m:Inactive OR m:Archived)
+      AND (c:Denomination OR c:Oversight OR c:Campus OR c:Stream OR c:Council OR c:Governorship OR c:Bacenta)
+      AND NOT (type(r) = 'IS_ADMIN_FOR' AND c:Bacenta)
+      AND NOT (type(r) = 'DEPUTY_LEADS' AND NOT c:Bacenta)
+    RETURN m.id AS member_id, type(r) AS edge_type, c.id AS church_id, labels(c) AS church_labels
+  `
+  const memberCypher = `
+    MATCH (m:Member)-[r:LEADS|DEPUTY_LEADS|IS_ADMIN_FOR]->(c)
+    WHERE NOT (m:Inactive OR m:Archived)
+      AND (c:Denomination OR c:Oversight OR c:Campus OR c:Stream OR c:Council OR c:Governorship OR c:Bacenta)
+      AND NOT (type(r) = 'IS_ADMIN_FOR' AND c:Bacenta)
+      AND NOT (type(r) = 'DEPUTY_LEADS' AND NOT c:Bacenta)
+    WITH DISTINCT m
+    OPTIONAL MATCH (m)-[:HAS_TITLE]->(t:Title)
+    RETURN m.id AS id,
+           m.email AS email,
+           head(collect(t.name)) AS title,
+           m.firstName AS first_name,
+           m.lastName AS last_name,
+           coalesce(m.phoneNumber, m.whatsappNumber) AS phone,
+           m.pictureUrl AS picture_url
+  `
+
+  const [rawChurches, rawEdges, rawMembers] = await Promise.all([
+    runNeo4jQuery<{ id: string; name: string | null; labels: string[]; parent_id: string | null }>(cfg, churchCypher),
+    runNeo4jQuery<{ member_id: string; edge_type: EdgeType; church_id: string; church_labels: string[] }>(cfg, edgeCypher),
+    runNeo4jQuery<MemberRow>(cfg, memberCypher),
+  ])
+
+  const detectLevel = (labels: string[] | undefined): Level | null => {
+    if (!Array.isArray(labels)) return null
+    for (const lbl of SPINE_LABELS) {
+      if (labels.includes(lbl)) return LABEL_TO_LEVEL[lbl]
+    }
+    return null
+  }
+
+  const churches: ChurchRow[] = []
+  for (const c of rawChurches) {
+    const level = detectLevel(c.labels)
+    if (!c.id || !level) continue
+    churches.push({
+      id: c.id,
+      level,
+      name: c.name ?? null,
+      parent_id: level === 'denomination' ? null : (c.parent_id ?? null),
+      labels: Array.isArray(c.labels) ? c.labels : [],
+    })
+  }
+
+  const edges: EdgeRow[] = []
+  for (const e of rawEdges) {
+    const level = detectLevel(e.church_labels)
+    if (!e.member_id || !e.church_id || !level) continue
+    edges.push({
+      member_id: e.member_id,
+      church_id: e.church_id,
+      level,
+      edge_type: e.edge_type,
+    })
+  }
+
+  const members: MemberRow[] = rawMembers
+    .filter((m) => Boolean(m?.id))
+    .map((m) => ({
+      id: m.id,
+      email: typeof m.email === 'string' ? m.email : null,
+      title: m.title ?? null,
+      first_name: m.first_name ?? null,
+      last_name: m.last_name ?? null,
+      phone: m.phone ?? null,
+      picture_url: m.picture_url ?? null,
+    }))
+
+  return { churches, members, edges, scanned: members.length }
+}
+
 async function gql<T>(url: string, token: string, query: string, variables: Record<string, unknown>): Promise<T> {
   const res = await fetch(url, {
     method: 'POST',
@@ -121,9 +300,6 @@ async function gql<T>(url: string, token: string, query: string, variables: Reco
   return body.data as T
 }
 
-/** Every page of a sorted list, CONCURRENCY pages at a time, until a short
- *  page. Any failed page aborts the whole sync — a snapshot with a hole in it
- *  is worse than no snapshot. */
 async function fetchAllPages<T>(fetchPage: (offset: number) => Promise<T[]>): Promise<T[]> {
   const out: T[] = []
   for (let page = 0; page < MAX_PAGES; page += CONCURRENCY) {
@@ -136,7 +312,7 @@ async function fetchAllPages<T>(fetchPage: (offset: number) => Promise<T[]>): Pr
   throw new GraphError('pagination did not terminate')
 }
 
-async function pullSnapshot(url: string, token: string) {
+async function pullSnapshotFromGraphql(url: string, token: string) {
   const churches: ChurchRow[] = []
   const edges: EdgeRow[] = []
   const deputyIds = new Set<string>()
@@ -195,23 +371,54 @@ async function pullSnapshot(url: string, token: string) {
   return { churches, members, edges, scanned }
 }
 
-/** Returns the token to read the graph with, or a Response to send back. */
-async function resolveToken(req: Request, graphUrl: string): Promise<{ token: string; by: string } | Response> {
+async function verifyCallerJwt(token: string, supabaseUrl: string, graphUrl?: string): Promise<boolean> {
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (anonKey) {
+    const resp = await fetch(`${supabaseUrl}/functions/v1/flc-token-exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      body: JSON.stringify({ token }),
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null)
+    if (resp?.ok) {
+      const body = await resp.json().catch(() => null)
+      if (body?.access_token) return true
+    }
+  }
+  if (graphUrl) {
+    const ok = await gql<{ members: any[] }>(graphUrl, token, 'query Verify { members(limit: 1) { id } }', {})
+      .then(() => true)
+      .catch(() => false)
+    if (ok) return true
+  }
+  return false
+}
+
+async function resolveCaller(
+  req: Request,
+  supabaseUrl: string,
+  neo4jCfg: Neo4jConfig | null,
+  graphUrl?: string,
+): Promise<{ token: string | null; by: string } | Response> {
   let body: any = null
   try { body = await req.json() } catch { /* empty */ }
   const token = typeof body?.token === 'string' ? body.token : null
 
-  // Scheduled / service runs: no caller check, the service token is trusted.
-  const service = Deno.env.get('FLC_SERVICE_TOKEN')
   const syncKey = Deno.env.get('TREE_SYNC_KEY')
-  if (!token && service && syncKey && req.headers.get('x-tree-sync-key') === syncKey) {
-    return { token: service, by: 'service' }
+  const service = Deno.env.get('FLC_SERVICE_TOKEN')
+  const authHeader = req.headers.get('authorization') ?? ''
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  const headerSyncKey = req.headers.get('x-tree-sync-key') ?? ''
+
+  if (!token && syncKey && (headerSyncKey === syncKey || bearer === syncKey) && (neo4jCfg || service)) {
+    return { token: service ?? null, by: 'cron:key' }
+  }
+  if (!token && !syncKey && neo4jCfg) {
+    // Autonomous scheduled runs using configured Neo4j credentials (no admin JWT required)
+    return { token: null, by: 'cron:neo4j' }
   }
   if (!token) return json({ ok: false, reason: 'token_required' }, 400, req)
 
-  // Caller must hold a Denomination edge: only that reach sees the whole tree.
-  // The decode only tells us WHO to look up; the graph accepting the token in
-  // the query below is what proves it genuine.
   let payload: Record<string, unknown> = {}
   try {
     const part = token.split('.')[1]
@@ -222,6 +429,34 @@ async function resolveToken(req: Request, graphUrl: string): Promise<{ token: st
   const email = typeof payload.email === 'string' ? payload.email.toLowerCase().trim() : ''
   if (!id && !email) return json({ ok: false, reason: 'malformed_token' }, 400, req)
 
+  if (neo4jCfg) {
+    const tokenOk = await verifyCallerJwt(token, supabaseUrl, graphUrl)
+    if (!tokenOk) return json({ ok: false, reason: 'invalid_token' }, 401, req)
+    try {
+      const rows = await runNeo4jQuery<{ id: string; reach: number }>(
+        neo4jCfg,
+        `
+        MATCH (m:Member)
+        WHERE NOT (m:Inactive OR m:Archived)
+          AND (($id <> '' AND m.id = $id) OR ($email <> '' AND toLower(coalesce(m.email, '')) = $email))
+        RETURN m.id AS id,
+               size([(m)-[:LEADS|IS_ADMIN_FOR]->(d:Denomination) | d]) AS reach
+        ORDER BY CASE WHEN m.id = $id THEN 0 ELSE 1 END
+        LIMIT 1
+        `,
+        { id, email },
+      )
+      const me = rows[0]
+      if (!me || Number(me.reach ?? 0) === 0) {
+        return json({ ok: false, reason: 'denomination_role_required' }, 403, req)
+      }
+      return { token, by: `member:${me.id}` }
+    } catch {
+      return json({ ok: false, reason: 'graph_unavailable' }, 503, req)
+    }
+  }
+
+  if (!graphUrl) return json({ ok: false, reason: 'not_configured' }, 503, req)
   try {
     const data = await gql<{ byId: any[]; byEmail: any[] }>(graphUrl, token, CALLER_QUERY, { id, email })
     const me = data.byId?.[0] ?? data.byEmail?.[0]
@@ -238,23 +473,37 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
   if (req.method !== 'POST') return json({ ok: false, reason: 'method_not_allowed' }, 405, req)
 
+  const neo4jCfg = getNeo4jConfig()
   const graphUrl = Deno.env.get('FLC_GRAPHQL_URL')
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!graphUrl || !supabaseUrl || !serviceKey) return json({ ok: false, reason: 'not_configured' }, 503, req)
+  if ((!neo4jCfg && !graphUrl) || !supabaseUrl || !serviceKey) {
+    return json({ ok: false, reason: 'not_configured' }, 503, req)
+  }
 
   const started = performance.now()
-  const who = await resolveToken(req, graphUrl)
+  const who = await resolveCaller(req, supabaseUrl, neo4jCfg, graphUrl)
   if (who instanceof Response) return who
 
   let snapshot
+  const source = neo4jCfg ? 'neo4j' : 'graphql'
   try {
-    snapshot = await pullSnapshot(graphUrl, who.token)
+    if (neo4jCfg) {
+      snapshot = await pullSnapshotFromNeo4j(neo4jCfg)
+    } else if (graphUrl && who.token) {
+      snapshot = await pullSnapshotFromGraphql(graphUrl, who.token)
+    } else {
+      return json({ ok: false, reason: 'not_configured' }, 503, req)
+    }
   } catch (err) {
     console.error('[flc-tree-sync] pull failed:', err instanceof Error ? err.message : err)
     const authRejected = err instanceof GraphError && err.authRejected
-    return json({ ok: false, reason: authRejected ? 'invalid_token' : 'graph_pull_failed',
-                  detail: err instanceof Error ? err.message : String(err) }, authRejected ? 401 : 502, req)
+    return json({
+      ok: false,
+      source,
+      reason: authRejected ? 'invalid_token' : 'graph_pull_failed',
+      detail: err instanceof Error ? err.message : String(err),
+    }, authRejected ? 401 : 502, req)
   }
   const pulledMs = Math.round(performance.now() - started)
 
@@ -274,9 +523,6 @@ Deno.serve(async (req) => {
   })
   const applied = await res.json().catch(() => null)
 
-  // Rebuild member_profiles from the tree just applied (migration 047) —
-  // replaces the browser-side "Sync all members" paging. Best-effort: a
-  // failure here leaves the tree applied and is reported, not fatal.
   let profiles: unknown = null
   if (res.ok && applied?.ok) {
     const pr = await fetch(`${supabaseUrl}/rest/v1/rpc/refresh_member_profiles_from_graph`, {
@@ -289,6 +535,7 @@ Deno.serve(async (req) => {
 
   const summary = {
     ...(applied && typeof applied === 'object' ? applied : { ok: false, reason: 'apply_failed' }),
+    source,
     profiles,
     scanned_members: snapshot.scanned,
     pull_ms: pulledMs,

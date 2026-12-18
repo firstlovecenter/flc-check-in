@@ -10,12 +10,22 @@ import { PageShell, PageMain } from '../components/layout/PageShell'
 import { EmptyState } from '../components/layout/EmptyState'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
+import { SectionCard, ActionTile, TrailingBadge, toneForLevel } from '../components/ui/PoimenPrimitives'
+import {
+  EventCardSkeletonList,
+  LiquidHeartButton,
+  MagneticButton,
+  SkeletonHandoff,
+  VelocityTiltCard,
+  useFavoriteEvents,
+} from '../components/ui/MicroInteractions'
 import ChurchScopeSwitcher from '../components/ChurchScopeSwitcher'
 import { canCreateMeetings, getCurrentUser, persistChurchContextFromProfileRow, persistChurchContextFromJwt } from '../utils/auth'
 import {
   listAllEvents, getMemberProfile, upsertMemberProfile,
   getEvent,
 } from '../utils/supabaseCheckins'
+import { supabase } from '../utils/supabase'
 import { useRefreshSignal } from '../hooks/useRefreshSignal'
 import { getUserChurchRefs } from '../utils/userScope'
 import { useChurchFocus } from '../contexts/ChurchFocusContext'
@@ -66,38 +76,69 @@ function HomeGreeting({ user }: { user: AppUser | null }) {
   const { line1, line2 } = getDailyGreeting(isAdmin, t)
   const firstName = user?.firstName || user?.email?.split('@')[0] || ''
   const dateLabel = format(new Date(), 'EEEE, d MMMM').toUpperCase()
+  const pictureUrl = typeof window !== 'undefined' ? localStorage.getItem('pictureUrl') : null
+  const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?'
 
   const [before, after] = line1.split('{{name}}')
 
   return (
-    <div className='relative px-5 pb-6 pt-5 md:px-6'>
+    <div className='relative px-4 pt-4 pb-1 sm:px-6 md:mx-auto md:w-full md:max-w-5xl'>
       <PullToRefreshIndicator />
       <NavDrawer user={user} />
 
-      <div className='md:mx-auto md:max-w-5xl'>
-        <div className='mb-3 flex items-start justify-between gap-3'>
-          <p className='m-0 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground'>
-            {dateLabel}
-          </p>
+      <div className='rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5'>
+        <div className='flex items-start justify-between gap-3'>
+          <div className='flex min-w-0 items-center gap-3.5'>
+            <div className='shrink-0 rounded-full border-2 border-primary/35 p-0.5'>
+              {pictureUrl ? (
+                <img
+                  src={pictureUrl}
+                  alt={initials}
+                  width={48}
+                  height={48}
+                  decoding='async'
+                  className='size-12 rounded-full bg-secondary object-cover'
+                />
+              ) : (
+                <div className='flex size-12 items-center justify-center rounded-full bg-primary/14 text-sm font-bold text-primary'>
+                  {initials}
+                </div>
+              )}
+            </div>
+            <div className='min-w-0'>
+              <p className='m-0 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground'>
+                {dateLabel}
+              </p>
+              <h1 className='m-0 mt-0.5 text-lg font-bold leading-snug tracking-tight text-foreground sm:text-xl'>
+                {before}<span className='text-primary'>{firstName}</span>{after}
+              </h1>
+              {line2 && (
+                <p className='m-0 mt-0.5 text-xs text-muted-foreground'>{line2}</p>
+              )}
+            </div>
+          </div>
           <LanguageSwitcher className='shrink-0' />
         </div>
-        <h1 className='m-0 max-w-[82%] md:max-w-none text-[1.65rem] font-bold leading-tight tracking-tight text-foreground'>
-          {before}<span className='text-primary'>{firstName}</span>{after}
-          <br />
-          {line2}
-        </h1>
 
-        {/* The role chip is the only badge here. A separate "Super Admin"
-            label used to sit alongside it, but superadmin is not a scope you
-            act under — it is a privilege that widens whichever hat you are
-            wearing. Showing it as a peer of the role chip implied it was
-            another selectable identity. */}
-        <div className='mt-4 flex flex-wrap items-center gap-2'>
-          <ChurchScopeSwitcher fallback={
-            <span className='rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground'>
-              {user?.unitName || t('home.noAssignedScope')}
-            </span>
-          } />
+        <div className='mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3.5'>
+          <ChurchScopeSwitcher
+            className='min-w-0 flex-1'
+            fallback={
+              <span className='rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-foreground'>
+                {user?.unitName || t('home.noAssignedScope')}
+              </span>
+            }
+          />
+          <Link
+            to='/events'
+            aria-label={t('nav.displayEventQr', 'Display event QR')}
+            className='inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 text-xs font-semibold text-foreground no-underline transition-colors hover:bg-secondary/80 active:scale-[0.98]'
+          >
+            <svg viewBox='0 0 24 24' width='15' height='15' fill='currentColor' aria-hidden>
+              <path d='M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm10 0h2v2h-2v-2zm4-2h2v4h-2v-4zm-4 4h2v4h-2v-4zm4 2h2v2h-2v-2zm-2-4h2v2h-2v-2z' />
+            </svg>
+            <span>QR</span>
+          </Link>
         </div>
       </div>
     </div>
@@ -169,6 +210,7 @@ export default function LeaderHomeScreen() {
   const isAdmin = !!(user?.isAdmin || user?.isSuperAdmin)
   const canCreate = canCreateMeetings(user)
   const { focusedScope, focusedHat, isMultiRole } = useChurchFocus()
+  const { isFavorite, toggleFavorite } = useFavoriteEvents()
   const homeCacheKey = `${user?.userId ?? 'anon'}:${focusCacheSuffix(focusedScope)}`
   const [state, setState] = useState<HomeState>(() => {
     const cached = readPersistedEvents(homeCacheKey)
@@ -192,13 +234,24 @@ export default function LeaderHomeScreen() {
     const opensAt = (e: CheckinEventRow) => new Date(e.starts_at).getTime() - 60 * 60 * 1000
     const endsAt = (e: CheckinEventRow) => new Date(e.ends_at).getTime()
     const isPast = (e: CheckinEventRow) => e.status === 'ENDED' || endsAt(e) < now
-    const live     = state.events.filter(e => !isPast(e) && opensAt(e) <= now)
-    const upcoming = state.events.filter(e => !isPast(e) && opensAt(e) > now)
-      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
-    const past     = state.events.filter(isPast)
-      .sort((a, b) => endsAt(b) - endsAt(a))
+    const byFavoriteThen = (cmp: (a: CheckinEventRow, b: CheckinEventRow) => number) =>
+      (a: CheckinEventRow, b: CheckinEventRow) => {
+        const fa = isFavorite(a.id) ? 0 : 1
+        const fb = isFavorite(b.id) ? 0 : 1
+        if (fa !== fb) return fa - fb
+        return cmp(a, b)
+      }
+    const live     = state.events
+      .filter(e => !isPast(e) && opensAt(e) <= now)
+      .sort(byFavoriteThen((a, b) => endsAt(a) - endsAt(b)))
+    const upcoming = state.events
+      .filter(e => !isPast(e) && opensAt(e) > now)
+      .sort(byFavoriteThen((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()))
+    const past     = state.events
+      .filter(isPast)
+      .sort(byFavoriteThen((a, b) => endsAt(b) - endsAt(a)))
     return { live, upcoming, past }
-  }, [state])
+  }, [state, isFavorite])
 
 
   // Cleanup legacy storage from the removed v1 Church-in-Focus key.
@@ -260,6 +313,27 @@ export default function LeaderHomeScreen() {
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  // Live Realtime updates when events are created, paused, or ended.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const channel = supabase
+      .channel('home:events')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'checkin_events' },
+        () => {
+          clearTimeout(timer)
+          timer = setTimeout(() => { setRefreshKey((k) => k + 1) }, 1000)
+        },
+      )
+      .subscribe()
+
+    return () => {
+      clearTimeout(timer)
+      void supabase.removeChannel(channel)
+    }
   }, [])
 
   useEffect(() => {
@@ -356,168 +430,254 @@ export default function LeaderHomeScreen() {
   return (
     <PageShell>
       <HomeGreeting user={user} />
-      <PageMain>
-        {canCreate && (
-          <div className='mb-6'>
-            <Button type='button' onClick={() => navigate('/admin/events/new')} className='gap-2'>
-              <svg viewBox='0 0 24 24' width='16' height='16' fill='currentColor'>
-                <path d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z' />
-              </svg>
-              {t('home.createEvent')}
-            </Button>
-          </div>
-        )}
-
-        {state.status === 'loading' && <Spinner />}
-
+      <PageMain className='flex flex-col gap-6 pt-4'>
         {state.status === 'error' && <Alert variant='destructive'>{state.error}</Alert>}
 
-        {state.status === 'ok' && eventGroups && (() => {
-          const { live, upcoming, past } = eventGroups
+        {state.status !== 'error' && (
+          <SkeletonHandoff
+            loading={state.status === 'loading'}
+            skeleton={<EventCardSkeletonList count={3} />}
+          >
+            {eventGroups && (() => {
+              const { live, upcoming, past } = eventGroups
 
-          if (live.length === 0 && upcoming.length === 0 && past.length === 0) {
-            return (
-              <EmptyState
-                kind='no-scope'
-                // An empty home used to be a dead end. Now that the list is
-                // scoped to ONE role, "nothing here" is usually "nothing here
-                // for THIS role" — so name the role and point at the switcher
-                // rather than implying there are no events at all.
-                title={focusedHat ? t('home.noEventsFor', { name: focusedHat.name }) : t('home.noEventsTitle')}
-                description={
-                  isMultiRole && focusedHat
-                    ? t('home.noEventsMultiRole', { role: focusedHat.roleLabel })
-                    : isAdmin
-                      ? t('home.noEventsAdmin')
-                      : t('home.noEventsLeader')
-                }
-                icon={
-                  <svg viewBox='0 0 24 24' width='26' height='26' fill='currentColor'>
-                    <path d='M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z' />
-                  </svg>
-                }
-                action={
-                  canCreate ? (
-                    <Button type='button' onClick={() => navigate('/admin/events/new')}>
-                      {t('home.createEvent')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            )
-          }
+              const quickActionsCard = (
+                <SectionCard
+                  title='Quick Actions'
+                  tone='brand'
+                  icon={<HomeIcon d='M13 10V3L4 14h7v7l9-11h-7z' />}
+                >
+                  {canCreate && (
+                    <ActionTile
+                      to='/admin/events/new'
+                      title={t('home.createEvent')}
+                      subtitle='Launch a new check-in session'
+                      tone='brand'
+                      icon={<HomeIcon d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z' />}
+                    />
+                  )}
+                  <ActionTile
+                    to='/app/events'
+                    title={t('nav.events', 'Events')}
+                    subtitle='Browse all live, upcoming & past events'
+                    tone='members'
+                    icon={<HomeIcon d='M19 4h-1V2h-2v2H8V2H6v2H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm1 15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8h16v8z' />}
+                    trailing={<TrailingBadge count={live.length + upcoming.length} tone={live.length > 0 ? 'success' : 'muted'} />}
+                  />
+                  {isAdmin && (
+                    <ActionTile
+                      to='/admin/members'
+                      title={t('nav.members', 'Members')}
+                      subtitle='Search leaders & admins across Neo4j'
+                      tone='churches'
+                      icon={<HomeIcon d='M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z' />}
+                    />
+                  )}
+                </SectionCard>
+              )
 
-          return (
-            <div className='flex flex-col gap-8'>
-
-              {/* Home is an action surface: emphasize what needs attention now. */}
-              {live.length > 0 && (
-                <section>
-                  <p className='section-heading mb-3 text-success'>{t('home.liveNow')}</p>
-                  <div className='flex flex-col gap-2.5'>
-                    <LiveEventHero evt={live[0]} />
-                    {live.slice(1, 3).map(evt => <EventCard key={evt.id} evt={evt} variant='live' />)}
+              if (live.length === 0 && upcoming.length === 0 && past.length === 0) {
+                return (
+                  <div className='flex flex-col gap-6'>
+                    {quickActionsCard}
+                    <EmptyState
+                      kind='no-scope'
+                      title={focusedHat ? t('home.noEventsFor', { name: focusedHat.name }) : t('home.noEventsTitle')}
+                      description={
+                        isMultiRole && focusedHat
+                          ? t('home.noEventsMultiRole', { role: focusedHat.roleLabel })
+                          : isAdmin
+                            ? t('home.noEventsAdmin')
+                            : t('home.noEventsLeader')
+                      }
+                      icon={<HomeIcon d='M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z' />}
+                      action={
+                        canCreate ? (
+                          <Button type='button' onClick={() => navigate('/admin/events/new')}>
+                            {t('home.createEvent')}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
                   </div>
-                </section>
-              )}
+                )
+              }
 
-              {/* ── Upcoming ── */}
-              {upcoming.length > 0 && (
-                <section>
-                  <p className='section-heading mb-3'>{t('home.upcoming')}</p>
-                  <div className='flex flex-col gap-2.5'>
-                    {upcoming.slice(0, 1).map(evt => <EventCard key={evt.id} evt={evt} variant='upcoming' />)}
-                  </div>
-                </section>
-              )}
+              return (
+                <div className='flex flex-col gap-6'>
+                  {live.length > 0 && (
+                    <section className='flex flex-col gap-3'>
+                      <div className='flex items-center justify-between'>
+                        <p className='section-heading m-0 text-success'>{t('home.liveNow')}</p>
+                        <TrailingBadge count={live.length} tone='success' />
+                      </div>
+                      <LiveEventHero
+                        evt={live[0]}
+                        favorite={isFavorite(live[0].id)}
+                        onToggleFavorite={() => toggleFavorite(live[0].id)}
+                        onCheckIn={() => navigate(`/checkin/${live[0].id}`)}
+                      />
+                      {live.length > 1 && (
+                        <SectionCard
+                          title='More Live Events'
+                          tone='success'
+                          icon={<HomeIcon d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z' />}
+                        >
+                          {live.slice(1).map((evt) => (
+                            <PoimenEventTile
+                              key={evt.id}
+                              evt={evt}
+                              variant='live'
+                              favorite={isFavorite(evt.id)}
+                              onToggleFavorite={() => toggleFavorite(evt.id)}
+                            />
+                          ))}
+                        </SectionCard>
+                      )}
+                    </section>
+                  )}
 
-              {/* ── Past ── */}
-              {past.length > 0 && (
-                <section>
-                  <div className='flex items-center justify-between mb-3'>
-                    <p className='section-heading m-0'>{t('home.recent')}</p>
-                    <Link
-                      to='/app/events?view=past'
-                      className='text-xs font-semibold text-primary no-underline hover:underline'
+                  {quickActionsCard}
+
+                  {upcoming.length > 0 && (
+                    <SectionCard
+                      title={t('home.upcoming')}
+                      tone='maps'
+                      icon={<HomeIcon d='M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z' />}
+                      right={<TrailingBadge count={upcoming.length} tone='maps' />}
                     >
-                      {t('home.viewPastEvents')}
-                    </Link>
-                  </div>
-                  <div className='flex flex-col gap-2.5'>
-                    {past.slice(0, 2).map(evt => <EventCard key={evt.id} evt={evt} variant='past' />)}
-                  </div>
-                </section>
-              )}
+                      {upcoming.slice(0, 3).map((evt) => (
+                        <PoimenEventTile
+                          key={evt.id}
+                          evt={evt}
+                          variant='upcoming'
+                          favorite={isFavorite(evt.id)}
+                          onToggleFavorite={() => toggleFavorite(evt.id)}
+                        />
+                      ))}
+                    </SectionCard>
+                  )}
 
-            </div>
-          )
-        })()}
+                  {past.length > 0 && (
+                    <SectionCard
+                      title={t('home.recent')}
+                      tone='muted'
+                      icon={<HomeIcon d='M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.06 4.94l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z' />}
+                      right={
+                        <Link to='/app/events?view=past' className='text-xs font-semibold text-primary no-underline hover:underline'>
+                          {t('home.viewPastEvents')}
+                        </Link>
+                      }
+                    >
+                      {past.slice(0, 3).map((evt) => (
+                        <PoimenEventTile
+                          key={evt.id}
+                          evt={evt}
+                          variant='past'
+                          favorite={isFavorite(evt.id)}
+                          onToggleFavorite={() => toggleFavorite(evt.id)}
+                        />
+                      ))}
+                    </SectionCard>
+                  )}
+                </div>
+              )
+            })()}
+          </SkeletonHandoff>
+        )}
       </PageMain>
     </PageShell>
   )
 }
 
-function LiveEventHero({ evt }: { evt: CheckinEventRow }) {
-  const { t } = useTranslation()
+function HomeIcon({ d }: { d: string }) {
   return (
-    <div className='overflow-hidden rounded-2xl border border-success/25 bg-card shadow-sm'>
-      <div className='flex items-center gap-2 border-b border-border px-4 py-2.5 text-xs font-semibold text-success'>
-        <span className='size-2 rounded-full bg-success' aria-hidden />
-        {t('home.checkInOpen')}
-      </div>
-      <div className='p-4 sm:p-5'>
-        <h2 className='m-0 text-lg font-semibold tracking-tight text-foreground'>{evt.name}</h2>
-        <p className='m-0 mt-1 text-sm text-muted-foreground'>{evt.scope_church_name}{evt.venue_name ? ` · ${evt.venue_name}` : ''}</p>
-        <p className='m-0 mt-2 text-xs text-muted-foreground'>{t('home.closes', { date: formatEventDate(evt.ends_at, t('home.tbd')) })}</p>
-        <div className='mt-4 flex gap-2'>
-          <Link to={`/checkin/${evt.id}`} className='btn-pill btn-primary flex min-h-11 flex-1 items-center justify-center px-4 text-sm font-semibold no-underline active:scale-[0.98]'>{t('home.checkInNow')}</Link>
-          <Link to={`/events/${evt.id}`} className='btn-pill btn-secondary flex min-h-11 items-center justify-center px-4 text-sm font-semibold no-underline active:scale-[0.98]'>{t('home.details')}</Link>
-        </div>
-      </div>
-    </div>
+    <svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden>
+      <path d={d} />
+    </svg>
   )
 }
 
-function EventCard({ evt, variant }: { evt: CheckinEventRow; variant: 'live' | 'upcoming' | 'past' }) {
+function PoimenEventTile({
+  evt,
+  variant,
+  favorite,
+  onToggleFavorite,
+}: {
+  evt: CheckinEventRow
+  variant: 'live' | 'upcoming' | 'past'
+  favorite: boolean
+  onToggleFavorite: () => void
+}) {
   const { t } = useTranslation()
-  const levelColor = `var(--badge-${evt.scope_level}, var(--accent))`
-  const statusColor = variant === 'live' ? 'var(--present)' : variant === 'past' ? 'var(--muted)' : levelColor
   const statusLabel = variant === 'live' ? t('home.statusLive') : variant === 'past' ? t('home.statusEnded') : t('home.statusUpcoming')
-
+  const tone = variant === 'live' ? 'success' : variant === 'past' ? 'muted' : toneForLevel(evt.scope_level)
   return (
-    <Link
+    <ActionTile
       to={`/events/${evt.id}`}
-      viewTransition
-      className={`event-row ${variant === 'past' ? 'opacity-70 shadow-none' : ''}`}
-    >
-      {/* Leading status dot — replaces the colored side stripe */}
-      {variant === 'live' ? (
-        <span className='h-2.5 w-2.5 shrink-0 rounded-full bg-success' />
-      ) : (
-        <span
-          className='size-2 shrink-0 rounded-full'
-          style={{ background: statusColor }}
-        />
+      title={evt.name}
+      subtitle={`${evt.scope_church_name || ''}${evt.venue_name ? ` · ${evt.venue_name}` : ''} · ${formatEventDate(evt.starts_at, t('home.tbd'))}`}
+      tone={tone}
+      icon={<HomeIcon d='M19 4h-1V2h-2v2H8V2H6v2H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm1 15a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8h16v8z' />}
+      trailing={(
+        <div className='flex items-center gap-1'>
+          <LiquidHeartButton
+            size='sm'
+            active={favorite}
+            ariaLabel={`Favorite ${evt.name}`}
+            onToggle={onToggleFavorite}
+          />
+          <TrailingBadge label={statusLabel} tone={tone} />
+        </div>
       )}
+    />
+  )
+}
 
-      <div className='min-w-0 flex-1'>
-        <p className='m-0 truncate text-sm font-semibold tracking-tight text-foreground'>{evt.name}</p>
-        <p className='m-0 mt-0.5 truncate text-xs text-muted-foreground'>
-          {evt.scope_church_name}{evt.venue_name ? ` · ${evt.venue_name}` : ''}
-        </p>
+function LiveEventHero({
+  evt,
+  favorite,
+  onToggleFavorite,
+  onCheckIn,
+}: {
+  evt: CheckinEventRow
+  favorite: boolean
+  onToggleFavorite: () => void
+  onCheckIn: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <VelocityTiltCard>
+      <div className='overflow-hidden rounded-2xl border border-success/25 bg-card shadow-sm'>
+        <div className='flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs font-semibold text-success'>
+          <span className='flex items-center gap-2'>
+            <span className='size-2 rounded-full bg-success' aria-hidden />
+            {t('home.checkInOpen')}
+          </span>
+          <LiquidHeartButton
+            size='sm'
+            active={favorite}
+            ariaLabel={`Pin ${evt.name}`}
+            onToggle={onToggleFavorite}
+          />
+        </div>
+        <div className='p-4 sm:p-5'>
+          <h2 className='m-0 text-lg font-semibold tracking-tight text-foreground'>{evt.name}</h2>
+          <p className='m-0 mt-1 text-sm text-muted-foreground'>{evt.scope_church_name}{evt.venue_name ? ` · ${evt.venue_name}` : ''}</p>
+          <p className='m-0 mt-2 text-xs text-muted-foreground'>{t('home.closes', { date: formatEventDate(evt.ends_at, t('home.tbd')) })}</p>
+          <div className='mt-4 flex gap-2'>
+            <MagneticButton
+              type='button'
+              onClick={onCheckIn}
+              className='btn-pill btn-primary flex min-h-11 flex-1 items-center justify-center px-4 text-sm font-semibold'
+            >
+              {t('home.checkInNow')}
+            </MagneticButton>
+            <Link to={`/events/${evt.id}`} className='btn-pill btn-secondary flex min-h-11 items-center justify-center px-4 text-sm font-semibold no-underline active:scale-[0.98]'>{t('home.details')}</Link>
+          </div>
+        </div>
       </div>
-      <div className='shrink-0 text-right'>
-        <p className='tnum m-0 text-xs font-semibold text-muted-foreground'>
-          {formatEventDate(evt.starts_at, t('home.tbd'))}
-        </p>
-        <span
-          className='text-[11px] font-semibold uppercase tracking-wider'
-          style={{ color: statusColor }}
-        >
-          {statusLabel}
-        </span>
-      </div>
-    </Link>
+    </VelocityTiltCard>
   )
 }
 

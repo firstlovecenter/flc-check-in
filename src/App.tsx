@@ -19,6 +19,7 @@ const CheckInFormScreen      = lazy(() => import('./screens/CheckInFormScreen'))
 const EventDashboardScreen   = lazy(() => import('./screens/admin/EventDashboardScreen'))
 const EventEditScreen        = lazy(() => import('./screens/admin/EventEditScreen'))
 const EventMembersScreen     = lazy(() => import('./screens/admin/EventMembersScreen'))
+const AdminHubScreen         = lazy(() => import('./screens/admin/AdminHubScreen'))
 const ScopeBreakdownScreen   = lazy(() => import('./screens/admin/ScopeBreakdownScreen'))
 const AuditLogScreen         = lazy(() => import('./screens/admin/AuditLogScreen'))
 const CreateEventScreen      = lazy(() => import('./screens/admin/CreateEventScreen'))
@@ -92,6 +93,7 @@ export default function App() {
         <Route path='/profile' element={<RequireAuth><ProfileScreen /></RequireAuth>} />
 
         {/* Admin-only */}
+        <Route path='/admin' element={<RequireAuth><AdminHubScreen /></RequireAuth>} />
         <Route path='/admin/events/new' element={<RequireAuth><CreateEventScreen /></RequireAuth>} />
         <Route path='/admin/reports' element={<RequireAuth><ReportsScreen /></RequireAuth>} />
         <Route path='/app/events' element={<RequireAuth><EventHistoryScreen /></RequireAuth>} />

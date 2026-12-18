@@ -49,8 +49,19 @@ async function searchGooglePlaces(q: string, sessionRef: { current: any }): Prom
     return null
   }
 }
-import { PRESET_VENUES } from '../../data/venues'
+import {
+  PRESET_VENUES,
+  deleteCustomVenue,
+  getAllSavedVenues,
+  loadCustomVenues,
+  loadFavoriteVenueIds,
+  saveCustomVenue,
+  toggleFavoriteVenueId,
+  venueCentroid,
+  type SavedVenue,
+} from '../../data/venues'
 import LocationPreWarmer from '../LocationPreWarmer'
+import { LiquidHeartButton, SearchExpandField, TabPillGlide } from '../ui/MicroInteractions'
 import type { GeofenceInput } from '../../types/app'
 
 function useThemeMode() {
@@ -81,11 +92,30 @@ const ACCURACY_TEAL = '#3DBB9A'
 interface Props {
   value: GeofenceInput | null | undefined
   onChange?: (next: GeofenceInput) => void
+  onVenueNameSelect?: (venueName: string) => void
+  currentVenueName?: string
+}
+
+function geofencesEqual(a: GeofenceInput | null | undefined, b: GeofenceInput): boolean {
+  if (!a || a.type !== b.type) return false
+  if (a.type === 'circle' && b.type === 'circle') {
+    return (
+      Math.abs(a.centerLat - b.centerLat) < 1e-6 &&
+      Math.abs(a.centerLng - b.centerLng) < 1e-6 &&
+      Math.round(a.radiusM) === Math.round(b.radiusM)
+    )
+  }
+  if (a.type === 'polygon' && b.type === 'polygon') {
+    const ap = a.polygon || []
+    const bp = b.polygon || []
+    return ap.length === bp.length && ap.every(([la, lo], i) => Math.abs(la - bp[i][0]) < 1e-6 && Math.abs(lo - bp[i][1]) < 1e-6)
+  }
+  return false
 }
 
 /** Output: { type: 'circle', centerLat, centerLng, radiusM }
  *       OR { type: 'polygon', polygon: [[lat,lng], ...] } */
-export default function GeoFencePicker({ value, onChange }: Props) {
+export default function GeoFencePicker({ value, onChange, onVenueNameSelect, currentVenueName }: Props) {
   const { t } = useTranslation()
   const isDark = useThemeMode()
   const [mode, setMode] = useState<'circle' | 'polygon'>(value?.type || 'circle')
@@ -99,6 +129,12 @@ export default function GeoFencePicker({ value, onChange }: Props) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [searching, setSearching] = useState(false)
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteVenueIds())
+  const [customVenues, setCustomVenues] = useState<SavedVenue[]>(() => loadCustomVenues())
+  const [showSavePrompt, setShowSavePrompt] = useState(false)
+  const [saveVenueTitle, setSaveVenueTitle] = useState('')
+  const savedVenues = getAllSavedVenues(favoriteIds, customVenues)
+
   // Google Places billing session token — pairs Autocomplete + Place Details
   // calls into one billing session (~$0.017) rather than two separate charges.
   const placesSessionRef = useRef<any>(null)
@@ -106,21 +142,41 @@ export default function GeoFencePicker({ value, onChange }: Props) {
     (() => {
       if (!value) return null
       if (value.type === 'circle') {
-        return PRESET_VENUES.find(
-          (v) => v.type === 'circle' && v.lat === value.centerLat && v.lng === value.centerLng,
+        return getAllSavedVenues().find(
+          (v) => v.type === 'circle' && Math.abs(v.lat - value.centerLat) < 1e-6 && Math.abs(v.lng - value.centerLng) < 1e-6,
         )?.id ?? null
       }
       if (value.type === 'polygon') {
-        // Match by polygon equality (same vertex count + same coords in order).
         const samePolygon = (a: [number, number][], b: [number, number][]) =>
           a.length === b.length && a.every(([la, lo], i) => la === b[i][0] && lo === b[i][1])
-        return PRESET_VENUES.find(
+        return getAllSavedVenues().find(
           (v) => v.type === 'polygon' && samePolygon(v.polygon, value.polygon),
         )?.id ?? null
       }
       return null
     })(),
   )
+
+  // Sync outward edits (for example, choosing a Saved Location on Step 0 of CreateEventForm).
+  useEffect(() => {
+    if (!value) return
+    const currentSnapshot: GeofenceInput =
+      mode === 'circle'
+        ? { type: 'circle', centerLat: center[0], centerLng: center[1], radiusM: Math.round(radius) }
+        : { type: 'polygon', polygon }
+    if (geofencesEqual(value, currentSnapshot)) return
+    if (value.type === 'circle') {
+      setMode('circle')
+      setCenter([value.centerLat, value.centerLng])
+      setRadius(value.radiusM ?? 50)
+    } else if (value.type === 'polygon' && value.polygon.length > 0) {
+      setMode('polygon')
+      setPolygon(value.polygon)
+      const sum = value.polygon.reduce<[number, number]>(([a, b], [la, lo]) => [a + la, b + lo], [0, 0])
+      setCenter([sum[0] / value.polygon.length, sum[1] / value.polygon.length])
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
 
   // Push value upward whenever any input changes.
   useEffect(() => {
@@ -246,6 +302,50 @@ export default function GeoFencePicker({ value, onChange }: Props) {
     }
   }
 
+  function applySavedVenue(v: SavedVenue) {
+    setGpsFix(null)
+    setSelectedVenueId(v.id)
+    onVenueNameSelect?.(v.name)
+    if (v.type === 'circle') {
+      setMode('circle')
+      setCenter([v.lat, v.lng])
+      setRadius(v.defaultRadiusM)
+    } else {
+      setMode('polygon')
+      setPolygon(v.polygon)
+      setCenter(venueCentroid(v))
+    }
+  }
+
+  function handleSaveCurrentVenue() {
+    const cleanName = saveVenueTitle.trim()
+    if (!cleanName) return
+    if (mode === 'polygon' && polygon.length < 3) return
+    const id = `custom-${Date.now()}`
+    const newVenue: SavedVenue = mode === 'circle'
+      ? {
+          id,
+          name: cleanName,
+          type: 'circle',
+          lat: center[0],
+          lng: center[1],
+          defaultRadiusM: Math.round(radius),
+          isCustom: true,
+        }
+      : {
+          id,
+          name: cleanName,
+          type: 'polygon',
+          polygon,
+          isCustom: true,
+        }
+    setCustomVenues(saveCustomVenue(newVenue))
+    setSelectedVenueId(id)
+    onVenueNameSelect?.(cleanName)
+    setSaveVenueTitle('')
+    setShowSavePrompt(false)
+  }
+
   return (
     <div className='flex flex-col gap-3'>
       {/* Warm GPS — admin will likely click "Use my location" momentarily.
@@ -253,13 +353,13 @@ export default function GeoFencePicker({ value, onChange }: Props) {
           every authed page. */}
       <LocationPreWarmer />
       <div className='relative'>
-        <input
-          type='text'
+        <SearchExpandField
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={setSearchQuery}
+          defaultExpanded={true}
           placeholder={searching ? t('geofencePicker.searching') : t('geofencePicker.searchPlaceholder')}
-          className='input-field text-[15px]'
-          autoComplete='off'
+          collapsedLabel={t('geofencePicker.searchPlaceholder', 'Search place')}
+          ariaLabel={t('geofencePicker.searchPlaceholder', 'Search venue location')}
         />
         {searchResults.length > 0 && (
           <div className='search-dropdown z-[1000] max-h-80'>
@@ -283,18 +383,16 @@ export default function GeoFencePicker({ value, onChange }: Props) {
       </div>
 
       <div className='flex items-center gap-2 flex-wrap'>
-        <div className='tab-bar flex gap-1 p-1'>
-          <button
-            type='button'
-            onClick={() => setMode('circle')}
-            className={cn('tab-item flex-none px-3 py-1.5 text-xs', mode === 'circle' && 'tab-item--active')}
-          >{t('geofencePicker.mode.circle')}</button>
-          <button
-            type='button'
-            onClick={() => setMode('polygon')}
-            className={cn('tab-item flex-none px-3 py-1.5 text-xs', mode === 'polygon' && 'tab-item--active')}
-          >{t('geofencePicker.mode.polygon')}</button>
-        </div>
+        <TabPillGlide<'circle' | 'polygon'>
+          size='sm'
+          ariaLabel='Geofence shape'
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'circle', label: t('geofencePicker.mode.circle') },
+            { value: 'polygon', label: t('geofencePicker.mode.polygon') },
+          ]}
+        />
         <button
           type='button'
           onClick={snapToMyLocation}
@@ -307,56 +405,97 @@ export default function GeoFencePicker({ value, onChange }: Props) {
         <p className='m-0 text-xs text-destructive'>{gpsError}</p>
       )}
 
-      {PRESET_VENUES.length > 0 && (
+      <div className='rounded-xl border border-border/80 bg-secondary/45 p-2.5'>
+        <div className='mb-2 flex items-center justify-between gap-2'>
+          <span className='text-xs font-semibold text-muted-foreground'>
+            {t('geofencePicker.quickVenues', 'Saved locations')}
+          </span>
+          <button
+            type='button'
+            onClick={() => {
+              setSaveVenueTitle((prev) => prev || currentVenueName?.trim() || '')
+              setShowSavePrompt((v) => !v)
+            }}
+            className='cursor-pointer rounded-full border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15'
+          >
+            {showSavePrompt ? t('common.cancel', 'Cancel') : '+ Save current'}
+          </button>
+        </div>
+
+        {showSavePrompt && (
+          <div className='mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2'>
+            <input
+              type='text'
+              value={saveVenueTitle}
+              onChange={(e) => setSaveVenueTitle(e.target.value)}
+              placeholder='Location name (e.g. East Legon Hall)'
+              className='input-field min-h-9 flex-1 py-1.5 text-xs'
+            />
+            <button
+              type='button'
+              disabled={!saveVenueTitle.trim() || (mode === 'polygon' && polygon.length < 3)}
+              onClick={handleSaveCurrentVenue}
+              className='btn-pill btn-primary min-h-9 px-3 py-1 text-xs disabled:opacity-45'
+            >
+              Save
+            </button>
+          </div>
+        )}
+
         <div className='flex flex-wrap gap-1.5'>
-          <span className='text-xs self-center mr-1 text-muted-foreground'>{t('geofencePicker.quickVenues')}</span>
-          {PRESET_VENUES.map((v) => {
+          {savedVenues.map((v) => {
             const isSelected = selectedVenueId === v.id
-            const onClick = () => {
-              setGpsFix(null)
-              setSelectedVenueId(v.id)
-              if (v.type === 'circle') {
-                setMode('circle')
-                setCenter([v.lat, v.lng])
-                setRadius(v.defaultRadiusM)
-              } else {
-                setMode('polygon')
-                setPolygon(v.polygon)
-                // Re-centre the map on the polygon's centroid so the new shape
-                // is in view. Average of vertices is a good enough centroid for
-                // the bounding-box sized fences we deal with here.
-                if (v.polygon.length > 0) {
-                  const sum = v.polygon.reduce(
-                    (acc, [la, lo]) => [acc[0] + la, acc[1] + lo],
-                    [0, 0],
-                  )
-                  setCenter([sum[0] / v.polygon.length, sum[1] / v.polygon.length])
-                }
-              }
-            }
+            const isFav = favoriteIds.includes(v.id)
             return (
-              <button
+              <div
                 key={v.id}
-                type='button'
-                onClick={onClick}
                 className={cn(
-                  'chip cursor-pointer px-3 py-1.5 text-xs font-semibold normal-case tracking-normal',
-                  isSelected && 'border-primary bg-primary text-primary-foreground',
+                  'inline-flex items-center gap-0.5 rounded-full border pl-2.5 pr-1 py-0.5 text-xs font-semibold transition-colors',
+                  isSelected
+                    ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                    : 'border-border bg-card text-foreground hover:border-primary/40',
                 )}
-                title={v.type === 'polygon' ? t('geofencePicker.polygonBoundary') : t('geofencePicker.circleRadius')}
               >
-                <span className='mr-1 opacity-70'>
-                  {v.type === 'polygon' ? '⬡' : '●'}
-                </span>
-                {v.name}
-              </button>
+                <button
+                  type='button'
+                  onClick={() => applySavedVenue(v)}
+                  className='flex cursor-pointer items-center gap-1 border-0 bg-transparent py-1 pr-1 text-left text-xs font-semibold text-current'
+                  title={v.type === 'polygon' ? t('geofencePicker.polygonBoundary') : t('geofencePicker.circleRadius')}
+                >
+                  <span className='opacity-75'>{v.type === 'polygon' ? '⬡' : '●'}</span>
+                  <span>{v.name}</span>
+                </button>
+                <LiquidHeartButton
+                  size='sm'
+                  active={isFav}
+                  ariaLabel={`Favorite ${v.name}`}
+                  className={isSelected ? 'text-white hover:text-white/90' : undefined}
+                  onToggle={() => setFavoriteIds(toggleFavoriteVenueId(v.id))}
+                />
+                {v.isCustom && (
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setCustomVenues(deleteCustomVenue(v.id))
+                      if (selectedVenueId === v.id) setSelectedVenueId(null)
+                    }}
+                    aria-label={`Remove ${v.name}`}
+                    className={cn(
+                      'flex size-5 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-xs leading-none opacity-75 hover:opacity-100',
+                      isSelected ? 'text-white' : 'text-muted-foreground',
+                    )}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             )
           })}
         </div>
-      )}
+      </div>
 
       <div
-        className='overflow-hidden h-80 overflow-hidden rounded-lg border border-border'
+        className='h-80 overflow-hidden rounded-lg border border-border'
       >
         <MapContainer center={center} zoom={DEFAULT_ZOOM} scrollWheelZoom={true} className='h-full w-full'>
           <LayersControl position='topright'>
