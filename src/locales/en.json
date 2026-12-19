@@ -109,7 +109,7 @@
   },
   "common": {
     "backOnline": "Back online",
-    "offlineBanner": "You're offline — data may be stale and check-ins won't submit.",
+    "offlineBanner": "You're offline. Check-ins can be saved on this device and will stay pending until verified online.",
     "networkStruggling": "The network is struggling right now. Please refresh or try again in a moment.",
     "somethingWrong": "Something went wrong. Please try again.",
     "loading": "Loading…",
@@ -241,6 +241,9 @@
     "checkedInAt": "Checked in at {{time}}",
     "submitting": "Submitting…",
     "offline": "You're offline. Reconnect and try again.",
+    "offlinePendingTitle": "Saved on this device",
+    "offlinePendingBody": "This check-in will count after the server verifies it when you reconnect.",
+    "pendingVerification": "Pending verification",
     "qrHint": "Point your camera at the QR code displayed at the venue.",
     "pinHint": "Enter the PIN shown above.",
     "pinLabel": "6-digit PIN",

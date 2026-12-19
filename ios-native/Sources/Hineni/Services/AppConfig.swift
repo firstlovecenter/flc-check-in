@@ -20,9 +20,28 @@ enum AppConfig {
         GeneratedConfigValues.useSupabaseTokenExchange
     }
 
-    static var authApiBase: String { "\(apiOrigin)/api/flc-auth" }
-    static var graphqlURL: String { "\(apiOrigin)/flc-graphql" }
-    static var neo4jProxyURL: String { "\(apiOrigin)/api/neo4j-members" }
+    /// Direct FLC Auth service (zero Vercel proxy).
+    static var authApiBase: String {
+        let raw = GeneratedConfigValues.authApiBase.trimmingCharacters(in: .whitespacesAndNewlines)
+        var cleaned = raw.hasSuffix("/") ? String(raw.dropLast()) : raw
+        if cleaned.lowercased().hasSuffix("/login") {
+            cleaned = String(cleaned.dropLast(6))
+        }
+        return cleaned.isEmpty ? "https://auth.firstlovecenter.com" : cleaned
+    }
+
+    /// Direct Synago Neo4j-GraphQL v6 endpoint (zero Vercel proxy).
+    static var graphqlURL: String {
+        let raw = GeneratedConfigValues.graphqlURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? "https://api-synago.firstlovecenter.com/graphql" : raw
+    }
+
+    /// Direct read-only Neo4j Supabase Edge Function (zero Vercel proxy).
+    static var neo4jProxyURL: String {
+        guard !supabaseURL.isEmpty else { return "" }
+        return "\(supabaseURL)/functions/v1/flc-neo4j-read"
+    }
+
     static var isSupabaseConfigured: Bool {
         !supabaseURL.isEmpty && !supabasePublishableKey.isEmpty
     }

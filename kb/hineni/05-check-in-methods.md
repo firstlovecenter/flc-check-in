@@ -28,6 +28,14 @@ except crypto generation.
 - `FullReport` defaulted tab — admin on-site, reason required, audit logged.
 - Same geofence rules as leaders.
 
+## Offline and low-connectivity check-in
+
+- The PWA caches a server-approved event session for 24 hours in encrypted IndexedDB, scoped to the signed-in member.
+- If a QR/PIN attempt cannot reach Supabase, the captured attempt is kept in an encrypted local outbox for up to seven days and shown as **Pending verification**.
+- The app retries the normal `submit_checkin` RPC when connectivity returns. Supabase still validates event status, eligibility, rotating QR/PIN, geofence, and device claim before attendance is counted.
+- Offline entries are never shown as confirmed. Expired or otherwise rejected attempts remain pending with the server reason so the member can retry while the event is open or ask an administrator.
+- On low-end Android devices, QR scanning uses the native `BarcodeDetector` when available and downloads the ZXing fallback only when needed. The PWA pre-caches its app shell for offline launch.
+
 ## Anti-fraud (summary)
 
 | Defence | Mechanism |

@@ -87,12 +87,14 @@ final class AppState: ObservableObject {
                     applyUser(refreshed)
                 }
             }
+            Task { await self.refreshRolesFromNeo4j(force: true) }
             return
         }
 
         switch await AuthService.shared.refreshSessionDetailed() {
         case .ok(let user):
             applyUser(user)
+            Task { await self.refreshRolesFromNeo4j(force: true) }
         case .unauthorized:
             AuthService.shared.logout()
             clearSessionState()
@@ -109,6 +111,7 @@ final class AppState: ObservableObject {
             throw AuthServiceError.notEligible
         }
         applyUser(user)
+        Task { await self.refreshRolesFromNeo4j(force: true) }
     }
 
     func signOut() {
@@ -124,6 +127,23 @@ final class AppState: ObservableObject {
     func reloadUserFromKeychain() {
         if let user = AuthService.shared.currentUser() {
             applyUser(user)
+        }
+    }
+
+    func applyGraphMember(_ member: GraphMember) {
+        KeychainStore.setJSON(member, for: KeychainKeys.cachedGraphMember)
+        guard let base = currentUser else { return }
+        let merged = base.mergingGraphMember(member)
+        applyUser(merged)
+    }
+
+    func refreshRolesFromNeo4j(force: Bool = false) async {
+        guard let user = currentUser else { return }
+        if let member = try? await MemberDirectoryService.shared.resolveCurrentMember(user: user, forceRefresh: force) {
+            applyGraphMember(member)
+            Task.detached { [user, member] in
+                await MemberDirectoryService.shared.persistResolvedGraphProfile(user: user, member: member)
+            }
         }
     }
 

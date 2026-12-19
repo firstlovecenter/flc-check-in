@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { AppUser, ChurchRef } from '../types/app'
-import { getCurrentUser } from '../utils/auth'
+import { getCurrentUser, persistGraphMemberRoles } from '../utils/auth'
 import {
   getUserRoleScopes, defaultRoleScope, findRoleScope, isMultiRole,
   type RoleScope,
@@ -75,7 +75,24 @@ export function ChurchFocusProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('flc:privileges-changed', onChange)
   }, [])
 
-  const availableHats = useMemo(() => getUserRoleScopes(user), [user?.userId])
+  const availableHats = useMemo(() => getUserRoleScopes(user), [user])
+
+  // Hydrate ALL roles & hierarchies directly from Neo4j (flc-neo4j-read) so the
+  // switcher reflects every live edge instead of only the single-edge JWT.
+  useEffect(() => {
+    const uid = user?.userId
+    if (!uid) return
+    let cancelled = false
+    import('../utils/membersApi')
+      .then(({ resolveCurrentMember }) => resolveCurrentMember(user))
+      .then((member) => {
+        if (cancelled || !member) return
+        const changed = persistGraphMemberRoles(member)
+        if (changed) setUser(getCurrentUser())
+      })
+      .catch(() => { /* keep cached/JWT hats if offline */ })
+    return () => { cancelled = true }
+  }, [user?.userId])
 
   const storageKey = `${STORAGE_KEY}:${user?.userId ?? 'anon'}`
 

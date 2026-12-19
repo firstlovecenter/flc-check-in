@@ -201,9 +201,19 @@ async function pullSnapshotFromNeo4j(cfg: Neo4jConfig) {
   const churchCypher = `
     MATCH (c)
     WHERE c:Denomination OR c:Oversight OR c:Campus OR c:Stream OR c:Council OR c:Governorship OR c:Bacenta
-    OPTIONAL MATCH (p)-[:HAS]->(c)
-    WHERE p:Denomination OR p:Oversight OR p:Campus OR p:Stream OR p:Council OR p:Governorship
-    RETURN c.id AS id, c.name AS name, labels(c) AS labels, p.id AS parent_id
+    CALL {
+      WITH c
+      OPTIONAL MATCH (p)-[path:HAS*1..7]->(c)
+      WHERE (p:Denomination AND c:Oversight)
+         OR (p:Oversight AND c:Campus)
+         OR (p:Campus AND c:Stream)
+         OR (p:Stream AND c:Council)
+         OR (p:Council AND c:Governorship)
+         OR (p:Governorship AND c:Bacenta)
+      WITH p, path ORDER BY size(path), p.id
+      RETURN collect(p)[0] AS parent
+    }
+    RETURN c.id AS id, c.name AS name, labels(c) AS labels, parent.id AS parent_id
   `
   const edgeCypher = `
     MATCH (m:Member)-[r:LEADS|DEPUTY_LEADS|IS_ADMIN_FOR]->(c)
@@ -413,11 +423,10 @@ async function resolveCaller(
   if (!token && syncKey && (headerSyncKey === syncKey || bearer === syncKey) && (neo4jCfg || service)) {
     return { token: service ?? null, by: 'cron:key' }
   }
-  if (!token && !syncKey && neo4jCfg) {
-    // Autonomous scheduled runs using configured Neo4j credentials (no admin JWT required)
-    return { token: null, by: 'cron:neo4j' }
-  }
-  if (!token) return json({ ok: false, reason: 'token_required' }, 400, req)
+  // Scheduled calls must prove possession of TREE_SYNC_KEY. Without this
+  // guard, verify_jwt=false would let anyone trigger a privileged full-tree
+  // snapshot simply by POSTing to the public function URL.
+  if (!token) return json({ ok: false, reason: syncKey ? 'token_required' : 'schedule_key_not_configured' }, 401, req)
 
   let payload: Record<string, unknown> = {}
   try {

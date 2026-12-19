@@ -11,6 +11,7 @@ enum KeychainKeys {
     static let deviceFingerprint = "flc.checkin.fp.v1"
     static let supabaseMintedToken = "flc.sbAccessToken"
     static let themePreference = "flc.themePreference"
+    static let cachedGraphMember = "flc.cachedGraphMember.v1"
 }
 
 enum KeychainStore {

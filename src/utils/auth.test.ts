@@ -151,7 +151,7 @@ describe('cookie-based session refresh (SYN-173)', () => {
     const result = await refreshSessionDetailed()
     expect(result.status).toBe('ok')
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toMatch(/\/api\/flc-auth\/refresh-token$/)
+    expect(calls[0].url).toMatch(/\/refresh-token$/)
     expect(calls[0].init.credentials).toBe('include')
     expect(calls[0].init.body).toBe('{}')
     // Flat `accessToken` (current endpoint shape) is accepted and stored.

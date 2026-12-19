@@ -279,8 +279,11 @@ struct ProfileView: View {
         guard let user else { return }
         isLoadingStats = true
         defer { isLoadingStats = false }
-        let resolvedMember = try? await MemberDirectoryService.shared.resolveCurrentMember(user: user)
+        let resolvedMember = try? await MemberDirectoryService.shared.resolveCurrentMember(user: user, forceRefresh: true)
         member = resolvedMember
+        if let resolvedMember {
+            appState.applyGraphMember(resolvedMember)
+        }
         let memberId = resolvedMember?.id ?? user.graphMemberId ?? user.userId
         async let statsTask = SupabaseClient.shared.getAttendanceStats(graphMemberId: memberId)
         async let eventsTask = SupabaseClient.shared.listEventsAttendedByMember(memberId: memberId)

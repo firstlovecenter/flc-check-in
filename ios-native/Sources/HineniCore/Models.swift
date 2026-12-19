@@ -284,6 +284,62 @@ public struct AppUser: Codable, Sendable, Equatable {
         let parts = [firstName, lastName].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return parts.isEmpty ? (email ?? "Leader") : parts.joined(separator: " ")
     }
+
+    /// Merges live Neo4j `GraphMember` role edges and primary hierarchy chain onto this user
+    /// so `RoleScopes.getUserRoleScopes(_:)`, `isAdmin`, `isSuperAdmin`, and `canCreateMeetings`
+    /// reflect every role across all hierarchies (matching Synago & Poimen).
+    public func mergingGraphMember(_ member: GraphMember) -> AppUser {
+        func mergeRefs(_ existing: [ChurchNodeRef]?, _ incoming: [ChurchNodeRef]) -> [ChurchNodeRef]? {
+            var seen = Set<String>()
+            var out: [ChurchNodeRef] = []
+            for ref in incoming where !ref.id.isEmpty {
+                if seen.insert(ref.id).inserted { out.append(ref) }
+            }
+            for ref in existing ?? [] where !ref.id.isEmpty {
+                if seen.insert(ref.id).inserted { out.append(ref) }
+            }
+            return out.isEmpty ? nil : out
+        }
+
+        var copy = self
+        copy.graphMemberId = member.id
+        if let pic = member.pictureUrl, !pic.isEmpty { copy.pictureUrl = pic }
+        if let t = member.titleName, !t.isEmpty, (copy.title ?? "").isEmpty { copy.title = t }
+        if let f = member.firstName, !f.isEmpty, (copy.firstName ?? "").isEmpty { copy.firstName = f }
+        if let l = member.lastName, !l.isEmpty, (copy.lastName ?? "").isEmpty { copy.lastName = l }
+
+        copy.leadsBacenta = mergeRefs(copy.leadsBacenta, member.leadsBacenta)
+        copy.leadsGovernorship = mergeRefs(copy.leadsGovernorship, member.leadsGovernorship)
+        copy.leadsCouncil = mergeRefs(copy.leadsCouncil, member.leadsCouncil)
+        copy.leadsStream = mergeRefs(copy.leadsStream, member.leadsStream)
+        copy.leadsCampus = mergeRefs(copy.leadsCampus, member.leadsCampus)
+        copy.leadsOversight = mergeRefs(copy.leadsOversight, member.leadsOversight)
+        copy.leadsDenomination = mergeRefs(copy.leadsDenomination, member.leadsDenomination)
+
+        copy.isAdminForGovernorship = mergeRefs(copy.isAdminForGovernorship, member.isAdminForGovernorship)
+        copy.isAdminForCouncil = mergeRefs(copy.isAdminForCouncil, member.isAdminForCouncil)
+        copy.isAdminForStream = mergeRefs(copy.isAdminForStream, member.isAdminForStream)
+        copy.isAdminForCampus = mergeRefs(copy.isAdminForCampus, member.isAdminForCampus)
+        copy.isAdminForOversight = mergeRefs(copy.isAdminForOversight, member.isAdminForOversight)
+        copy.isAdminForDenomination = mergeRefs(copy.isAdminForDenomination, member.isAdminForDenomination)
+
+        let mergedRoles = JWTDecoder.mergeRoleLists([copy.roles, member.derivedRoles])
+        copy.roles = mergedRoles
+        copy.level = JWTDecoder.getLevelFromRoles(mergedRoles)
+        copy.isSuperAdmin = copy.isSuperAdmin || mergedRoles.contains("superAdmin") || mergedRoles.contains("adminDenomination")
+        copy.isAdmin = copy.isAdmin || copy.isSuperAdmin || mergedRoles.contains(where: { $0.hasPrefix("admin") })
+
+        if let primary = member.effectiveScopeChains.first?.path {
+            if copy.bacenta == nil, let ref = primary["bacenta"] { copy.bacenta = ref }
+            if copy.governorship == nil, let ref = primary["governorship"] { copy.governorship = ref }
+            if copy.council == nil, let ref = primary["council"] { copy.council = ref }
+            if copy.stream == nil, let ref = primary["stream"] { copy.stream = ref }
+            if copy.campus == nil, let ref = primary["campus"] { copy.campus = ref }
+            if copy.oversight == nil, let ref = primary["oversight"] { copy.oversight = ref }
+            if copy.denomination == nil, let ref = primary["denomination"] { copy.denomination = ref }
+        }
+        return copy
+    }
 }
 
 // MARK: - Events & Check-ins

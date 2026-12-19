@@ -47,7 +47,17 @@ final class AuthService {
             return nil
         }
         let savedCtx: [String: ChurchNodeRef]? = KeychainStore.getJSON([String: ChurchNodeRef].self, for: KeychainKeys.churchContext)
-        return JWTDecoder.enrichUser(fromToken: token, persistedChurchContext: savedCtx)
+        guard let user = JWTDecoder.enrichUser(fromToken: token, persistedChurchContext: savedCtx) else {
+            return nil
+        }
+        if let cached = KeychainStore.getJSON(GraphMember.self, for: KeychainKeys.cachedGraphMember) {
+            let idMatches = cached.id == user.userId || cached.id == user.graphMemberId
+            let emailMatches = !(user.email ?? "").isEmpty && (cached.email?.lowercased() == user.email?.lowercased())
+            if idMatches || emailMatches {
+                return user.mergingGraphMember(cached)
+            }
+        }
+        return user
     }
 
     func login(email: String, password: String) async throws -> AppUser {
@@ -195,6 +205,7 @@ final class AuthService {
         KeychainStore.delete(KeychainKeys.churchContext)
         KeychainStore.delete(KeychainKeys.activeRoleScopeKey)
         KeychainStore.delete(KeychainKeys.supabaseMintedToken)
+        KeychainStore.delete(KeychainKeys.cachedGraphMember)
         Task {
             await MemberDirectoryService.shared.clearCache()
             await SupabaseClient.shared.clearMintedToken()

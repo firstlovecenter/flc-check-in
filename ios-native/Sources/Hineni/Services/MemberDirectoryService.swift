@@ -44,7 +44,7 @@ actor MemberDirectoryService {
         let query = """
         \(Self.memberFieldsFragment)
         query GetMemberByIdOrEmail($id: ID!, $email: String!) {
-          members(where: { OR: [{ id_EQ: $id }, { email_EQ: $email }] }, limit: 2) {
+          members(where: { OR: [{ id: { eq: $id } }, { email: { eq: $email } }] }) {
             ...MemberFields
           }
         }
@@ -115,12 +115,12 @@ actor MemberDirectoryService {
         let qLower = trimmed.lowercased()
         let gql = """
         query SearchChurches($q: String!, $qLower: String!, $limit: Int!) {
-          denominations(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-          oversights(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-          campuses(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-          streams(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-          councils(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-          governorships(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
+          denominations(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+          oversights(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+          campuses(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+          streams(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+          councils(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+          governorships(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
         }
         """
         let data = try await gqlRequest(query: gql, variables: ["q": qTitle, "qLower": qLower, "limit": limit])
@@ -163,14 +163,14 @@ actor MemberDirectoryService {
           members(
             where: {
               OR: [
-                { firstName_CONTAINS: $q }
-                { firstName_CONTAINS: $qLower }
-                { lastName_CONTAINS: $q }
-                { lastName_CONTAINS: $qLower }
-                { firstName_STARTS_WITH: $q }
-                { firstName_STARTS_WITH: $qLower }
-                { lastName_STARTS_WITH: $q }
-                { lastName_STARTS_WITH: $qLower }
+                { firstName: { contains: $q } }
+                { firstName: { contains: $qLower } }
+                { lastName: { contains: $q } }
+                { lastName: { contains: $qLower } }
+                { firstName: { startsWith: $q } }
+                { firstName: { startsWith: $qLower } }
+                { lastName: { startsWith: $q } }
+                { lastName: { startsWith: $qLower } }
               ]
             }
             limit: $limit
@@ -337,7 +337,7 @@ actor MemberDirectoryService {
         }
         let gql = """
         query GetChildChurches($id: ID!) {
-          \(fieldPlural)(where: { \(level.rawValue): { id_EQ: $id } }) {
+          \(fieldPlural)(where: { \(level.rawValue): { id: { eq: $id } } }) {
             id
             name
           }
@@ -400,25 +400,37 @@ actor MemberDirectoryService {
     // MARK: - Neo4j Proxy Client
 
     private func callNeo4jProxy(action: String, params: [String: Any]) async throws -> [String: Any]? {
-        guard !neo4jProxyUnavailable,
-              let token = KeychainStore.get(KeychainKeys.accessToken),
-              let url = URL(string: AppConfig.neo4jProxyURL)
+        let endpoint = AppConfig.neo4jProxyURL
+        guard !endpoint.isEmpty,
+              let flcToken = KeychainStore.get(KeychainKeys.accessToken),
+              let url = URL(string: endpoint)
         else { return nil }
 
+        let sbKey = AppConfig.supabasePublishableKey
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 8
+        req.timeoutInterval = 10
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if !sbKey.isEmpty {
+            req.setValue(sbKey, forHTTPHeaderField: "apikey")
+            req.setValue("Bearer \(sbKey)", forHTTPHeaderField: "Authorization")
+            req.setValue(flcToken, forHTTPHeaderField: "x-flc-token")
+            if let raw = KeychainStore.get(KeychainKeys.supabaseMintedToken),
+               let data = raw.data(using: .utf8),
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let minted = obj["token"] as? String,
+               let exp = obj["exp"] as? Double,
+               exp - 30 > Date().timeIntervalSince1970 {
+                req.setValue(minted, forHTTPHeaderField: "x-supabase-token")
+            }
+        } else {
+            req.setValue("Bearer \(flcToken)", forHTTPHeaderField: "Authorization")
+        }
         req.httpBody = try JSONSerialization.data(withJSONObject: ["action": action, "params": params])
 
         do {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse else { return nil }
-            if http.statusCode == 501 || http.statusCode == 404 || http.statusCode == 405 {
-                neo4jProxyUnavailable = true
-                return nil
-            }
             guard (200..<300).contains(http.statusCode) else { return nil }
             return try JSONSerialization.jsonObject(with: data) as? [String: Any]
         } catch {
@@ -627,72 +639,72 @@ actor MemberDirectoryService {
         let clauses: [String]
         switch level {
         case .bacenta:
-            clauses = ["{ leadsBacenta_SOME: { id_EQ: $churchId } }"]
+            clauses = ["{ leadsBacenta: { some: { id: { eq: $churchId } } } }"]
         case .governorship:
             clauses = [
-                "{ leadsGovernorship_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForGovernorship_SOME: { id_EQ: $churchId } }",
-                "{ leadsBacenta_SOME: { governorship: { id_EQ: $churchId } } }",
+                "{ leadsGovernorship: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForGovernorship: { some: { id: { eq: $churchId } } } }",
+                "{ leadsBacenta: { some: { governorship: { id: { eq: $churchId } } } } }",
             ]
         case .council:
             clauses = [
-                "{ leadsCouncil_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForCouncil_SOME: { id_EQ: $churchId } }",
-                "{ leadsGovernorship_SOME: { council: { id_EQ: $churchId } } }",
-                "{ isAdminForGovernorship_SOME: { council: { id_EQ: $churchId } } }",
-                "{ leadsBacenta_SOME: { governorship: { council: { id_EQ: $churchId } } } }",
+                "{ leadsCouncil: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForCouncil: { some: { id: { eq: $churchId } } } }",
+                "{ leadsGovernorship: { some: { council: { id: { eq: $churchId } } } } }",
+                "{ isAdminForGovernorship: { some: { council: { id: { eq: $churchId } } } } }",
+                "{ leadsBacenta: { some: { governorship: { council: { id: { eq: $churchId } } } } } }",
             ]
         case .stream:
             clauses = [
-                "{ leadsStream_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForStream_SOME: { id_EQ: $churchId } }",
-                "{ leadsCouncil_SOME: { stream: { id_EQ: $churchId } } }",
-                "{ isAdminForCouncil_SOME: { stream: { id_EQ: $churchId } } }",
-                "{ leadsGovernorship_SOME: { council: { stream: { id_EQ: $churchId } } } }",
-                "{ isAdminForGovernorship_SOME: { council: { stream: { id_EQ: $churchId } } } }",
-                "{ leadsBacenta_SOME: { governorship: { council: { stream: { id_EQ: $churchId } } } } }",
+                "{ leadsStream: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForStream: { some: { id: { eq: $churchId } } } }",
+                "{ leadsCouncil: { some: { stream: { id: { eq: $churchId } } } } }",
+                "{ isAdminForCouncil: { some: { stream: { id: { eq: $churchId } } } } }",
+                "{ leadsGovernorship: { some: { council: { stream: { id: { eq: $churchId } } } } } }",
+                "{ isAdminForGovernorship: { some: { council: { stream: { id: { eq: $churchId } } } } } }",
+                "{ leadsBacenta: { some: { governorship: { council: { stream: { id: { eq: $churchId } } } } } } }",
             ]
         case .campus:
             clauses = [
-                "{ leadsCampus_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForCampus_SOME: { id_EQ: $churchId } }",
-                "{ leadsStream_SOME: { campus: { id_EQ: $churchId } } }",
-                "{ isAdminForStream_SOME: { campus: { id_EQ: $churchId } } }",
-                "{ leadsCouncil_SOME: { stream: { campus: { id_EQ: $churchId } } } }",
-                "{ isAdminForCouncil_SOME: { stream: { campus: { id_EQ: $churchId } } } }",
-                "{ leadsGovernorship_SOME: { council: { stream: { campus: { id_EQ: $churchId } } } } }",
-                "{ isAdminForGovernorship_SOME: { council: { stream: { campus: { id_EQ: $churchId } } } } }",
-                "{ leadsBacenta_SOME: { governorship: { council: { stream: { campus: { id_EQ: $churchId } } } } } }",
+                "{ leadsCampus: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForCampus: { some: { id: { eq: $churchId } } } }",
+                "{ leadsStream: { some: { campus: { id: { eq: $churchId } } } } }",
+                "{ isAdminForStream: { some: { campus: { id: { eq: $churchId } } } } }",
+                "{ leadsCouncil: { some: { stream: { campus: { id: { eq: $churchId } } } } } }",
+                "{ isAdminForCouncil: { some: { stream: { campus: { id: { eq: $churchId } } } } } }",
+                "{ leadsGovernorship: { some: { council: { stream: { campus: { id: { eq: $churchId } } } } } } }",
+                "{ isAdminForGovernorship: { some: { council: { stream: { campus: { id: { eq: $churchId } } } } } } }",
+                "{ leadsBacenta: { some: { governorship: { council: { stream: { campus: { id: { eq: $churchId } } } } } } } }",
             ]
         case .oversight:
             clauses = [
-                "{ leadsOversight_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForOversight_SOME: { id_EQ: $churchId } }",
-                "{ leadsCampus_SOME: { oversight: { id_EQ: $churchId } } }",
-                "{ isAdminForCampus_SOME: { oversight: { id_EQ: $churchId } } }",
-                "{ leadsStream_SOME: { campus: { oversight: { id_EQ: $churchId } } } }",
-                "{ isAdminForStream_SOME: { campus: { oversight: { id_EQ: $churchId } } } }",
-                "{ leadsCouncil_SOME: { stream: { campus: { oversight: { id_EQ: $churchId } } } } }",
-                "{ isAdminForCouncil_SOME: { stream: { campus: { oversight: { id_EQ: $churchId } } } } }",
-                "{ leadsGovernorship_SOME: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } }",
-                "{ isAdminForGovernorship_SOME: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } }",
-                "{ leadsBacenta_SOME: { governorship: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } } }",
+                "{ leadsOversight: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForOversight: { some: { id: { eq: $churchId } } } }",
+                "{ leadsCampus: { some: { oversight: { id: { eq: $churchId } } } } }",
+                "{ isAdminForCampus: { some: { oversight: { id: { eq: $churchId } } } } }",
+                "{ leadsStream: { some: { campus: { oversight: { id: { eq: $churchId } } } } } }",
+                "{ isAdminForStream: { some: { campus: { oversight: { id: { eq: $churchId } } } } } }",
+                "{ leadsCouncil: { some: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } }",
+                "{ isAdminForCouncil: { some: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } }",
+                "{ leadsGovernorship: { some: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } }",
+                "{ isAdminForGovernorship: { some: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } }",
+                "{ leadsBacenta: { some: { governorship: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } } }",
             ]
         case .denomination:
             clauses = [
-                "{ leadsDenomination_SOME: { id_EQ: $churchId } }",
-                "{ isAdminForDenomination_SOME: { id_EQ: $churchId } }",
-                "{ leadsOversight_SOME: { denomination: { id_EQ: $churchId } } }",
-                "{ isAdminForOversight_SOME: { denomination: { id_EQ: $churchId } } }",
-                "{ leadsCampus_SOME: { oversight: { denomination: { id_EQ: $churchId } } } }",
-                "{ isAdminForCampus_SOME: { oversight: { denomination: { id_EQ: $churchId } } } }",
-                "{ leadsStream_SOME: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } }",
-                "{ isAdminForStream_SOME: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } }",
-                "{ leadsCouncil_SOME: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } }",
-                "{ isAdminForCouncil_SOME: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } }",
-                "{ leadsGovernorship_SOME: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } }",
-                "{ isAdminForGovernorship_SOME: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } }",
-                "{ leadsBacenta_SOME: { governorship: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } } }",
+                "{ leadsDenomination: { some: { id: { eq: $churchId } } } }",
+                "{ isAdminForDenomination: { some: { id: { eq: $churchId } } } }",
+                "{ leadsOversight: { some: { denomination: { id: { eq: $churchId } } } } }",
+                "{ isAdminForOversight: { some: { denomination: { id: { eq: $churchId } } } } }",
+                "{ leadsCampus: { some: { oversight: { denomination: { id: { eq: $churchId } } } } } }",
+                "{ isAdminForCampus: { some: { oversight: { denomination: { id: { eq: $churchId } } } } } }",
+                "{ leadsStream: { some: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } }",
+                "{ isAdminForStream: { some: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } }",
+                "{ leadsCouncil: { some: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } }",
+                "{ isAdminForCouncil: { some: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } }",
+                "{ leadsGovernorship: { some: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } }",
+                "{ isAdminForGovernorship: { some: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } }",
+                "{ leadsBacenta: { some: { governorship: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } } }",
             ]
         case .special_group:
             return nil

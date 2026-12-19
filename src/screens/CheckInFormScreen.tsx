@@ -23,7 +23,16 @@ import { candidateMemberIds } from '../utils/eventEntryGate'
 import { getDeviceFingerprint, warmDeviceFingerprint } from '../utils/deviceFingerprint'
 import { getCurrentPosition } from '../utils/geo'
 import { vibrateSuccess } from '../utils/haptics'
-import { friendlyErrorMessage } from '../utils/network'
+import { friendlyErrorMessage, isNetworkError } from '../utils/network'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import {
+  cacheOfflineCheckInSession,
+  enqueueOfflineCheckIn,
+  getOfflineCheckInSession,
+  getPendingOfflineCheckIns,
+  removePendingOfflineCheckIn,
+  type PendingCheckIn,
+} from '../utils/offlineCheckins'
 import i18n from '../lib/i18n'
 
 // Submission failures that are about the DEVICE or ACCOUNT, not the attempt —
@@ -34,6 +43,7 @@ export default function CheckInFormScreen() {
   const { t } = useTranslation()
   const { eventId } = useParams()
   const user = getCurrentUser()
+  const online = useOnlineStatus()
 
   // RequireAuth handles the redirect, but guard here to avoid a crash
   // during the brief gap when the token has just expired.
@@ -51,6 +61,7 @@ export default function CheckInFormScreen() {
   // the user never stares at a frozen form while the server round-trip runs.
   const [confirming, setConfirming] = useState(false)
   const [success, setSuccess] = useState(null)
+  const [pendingOffline, setPendingOffline] = useState<PendingCheckIn | null>(null)
   const [activeTab, setActiveTab] = useState(null)
   const [initialPosition, setInitialPosition] = useState<any>(null)
 
@@ -88,11 +99,26 @@ export default function CheckInFormScreen() {
         }
         setEvent(evt)
         setExistingRecord(record)
+        try { await cacheOfflineCheckInSession(user.userId, eventId, { event: evt, record, savedAt: Date.now() }) } catch { /* online check-in remains available if local storage is disabled */ }
+        const queued = await getPendingOfflineCheckIns(user.userId)
+        const queuedForEvent = queued.find((item) => item.eventId === eventId && item.member.id === user.userId)
+        if (queuedForEvent) setPendingOffline(queuedForEvent)
         // Default tab: first allowed method that's not MANUAL
         const tabs = evt.allowed_check_in_methods.filter((m) => m !== 'MANUAL')
         setActiveTab(tabs[0] || null)
       } catch (err: any) {
-        if (!cancelled) setHardError(friendlyErrorMessage(err))
+        if (cancelled) return
+        const cached = await getOfflineCheckInSession<{ event: any; record: any; savedAt: number }>(user.userId, eventId)
+        if (cached?.event && Date.now() - cached.savedAt <= 24 * 60 * 60 * 1000) {
+          setEvent(cached.event)
+          setExistingRecord(cached.record)
+          const tabs = (cached.event.allowed_check_in_methods || []).filter((m) => m !== 'MANUAL')
+          setActiveTab(tabs[0] || null)
+          const queued = await getPendingOfflineCheckIns(user.userId)
+          setPendingOffline(queued.find((item) => item.eventId === eventId && item.member.id === user.userId) ?? null)
+        } else {
+          setHardError(friendlyErrorMessage(err))
+        }
       }
     })()
     return () => { cancelled = true }
@@ -100,20 +126,29 @@ export default function CheckInFormScreen() {
 
   const submit = useCallback(async (method: 'QR' | 'PIN', payload: { qrToken?: string; pin?: string }, position) => {
     if (submitting) return
-    if (!navigator.onLine) {
-      setSubmitError(t('checkin.offlineSubmit'))
-      return
-    }
     setSubmitting(true)
     setSubmitError(null)
     setConfirming(true)  // instant transition to the success-shaped screen
     try {
       const fingerprint = await getDeviceFingerprint()
-      const result = await submitCheckIn({
-        eventId, member: { id: user.userId, name: formatName(user), role: user.level, unitName: user.unitName },
+      const checkIn = {
+        userId: user.userId,
+        eventId,
+        member: { id: user.userId, name: formatName(user), role: user.level, unitName: user.unitName },
         method, lat: position.lat, lng: position.lng, fingerprint, event, ...payload,
-      })
-      if (result.ok) {
+      }
+      if (!online) {
+        const queued = await enqueueOfflineCheckIn(checkIn)
+        setPendingOffline(queued)
+        setConfirming(false)
+        return
+      }
+      const result = await submitCheckIn(checkIn)
+      if (!result.ok && result.reason === 'rpc_error' && isNetworkError(result.error)) {
+        const queued = await enqueueOfflineCheckIn(checkIn)
+        setPendingOffline(queued)
+        setConfirming(false)
+      } else if (result.ok) {
         vibrateSuccess()
         setSuccess(result.record)
       } else if (HARD_FAILURE_REASONS.has(result.reason)) {
@@ -125,14 +160,51 @@ export default function CheckInFormScreen() {
       }
     } catch (err: any) {
       setConfirming(false)
-      setSubmitError(friendlyErrorMessage(err))
+      if (!online && event) {
+        try {
+          const fingerprint = await getDeviceFingerprint()
+          const queued = await enqueueOfflineCheckIn({
+            userId: user.userId,
+            eventId,
+            member: { id: user.userId, name: formatName(user), role: user.level, unitName: user.unitName },
+            method, lat: position.lat, lng: position.lng, fingerprint, event, ...payload,
+          })
+          setPendingOffline(queued)
+        } catch (storageErr: any) {
+          setSubmitError(friendlyErrorMessage(storageErr))
+        }
+      } else {
+        setSubmitError(friendlyErrorMessage(err))
+      }
     } finally {
       setSubmitting(false)
     }
-  }, [event, eventId, submitting, user.firstName, user.lastName, user.level, user.title, user.unitName, user.userId])
+  }, [event, eventId, online, submitting, user.firstName, user.lastName, user.level, user.title, user.unitName, user.userId])
 
   const handleQR  = useCallback((token, position) => submit('QR',  { qrToken: token }, position), [submit])
   const handlePIN = useCallback((pin, position)   => submit('PIN', { pin },            position), [submit])
+
+  useEffect(() => {
+    if (!pendingOffline || !online) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const result = await submitCheckIn(pendingOffline)
+        if (cancelled) return
+        if (result.ok) {
+          await removePendingOfflineCheckIn(user.userId, pendingOffline.id)
+          setPendingOffline(null)
+          setSuccess(result.record)
+          vibrateSuccess()
+        } else if (!['rpc_error'].includes(result.reason)) {
+          setSubmitError(reasonText(result))
+        }
+      } catch {
+        // Keep the encrypted outbox entry and try again after the next reconnect.
+      }
+    })()
+    return () => { cancelled = true }
+  }, [pendingOffline?.id, online, user.userId])
 
 
   if (hardError) {
@@ -166,13 +238,14 @@ export default function CheckInFormScreen() {
   const startsMs  = new Date(event.starts_at).getTime()
   const endsMs    = new Date(event.ends_at).getTime()
   const EARLY_MS  = 60 * 60 * 1000          // 1 hour — mirrors the server rule
-  if (event.status === 'PAUSED') {
+  const showingPendingOffline = Boolean(pendingOffline && !success && !existingRecord)
+  if (event.status === 'PAUSED' && !showingPendingOffline) {
     return <CenterCard><h2 className='text-lg font-semibold mb-2 text-warning'>{t('checkin.eventPaused')}</h2><p className='text-muted-foreground'>{t('checkin.eventPausedBody', { name: event.name })}</p></CenterCard>
   }
-  if (event.status === 'ENDED' || now > endsMs) {
+  if ((event.status === 'ENDED' || now > endsMs) && !showingPendingOffline) {
     return <CenterCard><h2 className='text-lg font-semibold mb-2 text-muted-foreground'>{t('checkin.eventEnded')}</h2><p className='text-muted-foreground'>{t('checkin.eventEndedBody', { name: event.name })}</p></CenterCard>
   }
-  if (now < startsMs - EARLY_MS) {
+  if (now < startsMs - EARLY_MS && !showingPendingOffline) {
     const opensAt = new Date(startsMs - EARLY_MS)
     const timeStr = opensAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     return <CenterCard><h2 className='text-lg font-semibold mb-2 text-muted-foreground'>{t('checkin.notOpenYet')}</h2><p className='text-muted-foreground'>{t('checkin.notOpenYetBody', { name: event.name, time: timeStr })}</p></CenterCard>
@@ -202,6 +275,35 @@ export default function CheckInFormScreen() {
   // ── Already checked in ────────────────────────────────────────────────────
   // Use `success` (just submitted) or `existingRecord` (returning to the screen)
   const activeRecord = success || existingRecord
+
+  if (pendingOffline && !activeRecord) {
+    const pendingFailure = submitError || (pendingOffline.lastError ? reasonText({ reason: pendingOffline.lastError }) : null)
+    return (
+      <PageShell>
+        <ScreenHeader title={event.name} back={{ to: '/home', label: t('nav.home') }} />
+        <PageMainNarrow className='flex flex-col gap-4 py-8'>
+          <Card>
+            <CardContent className='p-6 text-center'>
+              <div className='mb-3 text-4xl'>⌛</div>
+              <h2 className='mb-1 text-xl font-bold tracking-tight text-foreground'>{t('checkin.offlinePendingTitle')}</h2>
+              <p className='text-sm text-foreground'>{event.name}</p>
+              <p className='mt-2 text-sm text-muted-foreground'>{t('checkin.offlinePendingBody')}</p>
+              <Badge className='mt-4'>{t('checkin.pendingVerification')}</Badge>
+            </CardContent>
+          </Card>
+          {pendingFailure && <Alert variant='destructive' className='text-center'>{pendingFailure}</Alert>}
+          {online && pendingFailure && (
+            <Button variant='outline' className='w-full' onClick={async () => {
+              await removePendingOfflineCheckIn(user.userId, pendingOffline.id)
+              setPendingOffline(null)
+              setSubmitError(null)
+            }}>{t('common.retry')}</Button>
+          )}
+          <Link to='/home' className='btn-pill btn-secondary w-full text-center no-underline'>{t('checkin.backHome')}</Link>
+        </PageMainNarrow>
+      </PageShell>
+    )
+  }
 
   if (activeRecord) {
     return (

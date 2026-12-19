@@ -43,6 +43,18 @@ if [[ -z "$TOKEN_EXCHANGE" ]]; then
   TOKEN_EXCHANGE="$(read_env_var "$REPO_DIR/.env.mobile" "VITE_USE_SUPABASE_TOKEN_EXCHANGE")"
 fi
 
+AUTH_API_BASE="$(read_env_var "$REPO_DIR/.env" "VITE_AUTH_API_URL")"
+if [[ -z "$AUTH_API_BASE" ]]; then
+  AUTH_API_BASE="https://auth.firstlovecenter.com"
+fi
+AUTH_API_BASE="${AUTH_API_BASE%/}"
+AUTH_API_BASE="${AUTH_API_BASE%/login}"
+
+GRAPHQL_URL="$(read_env_var "$REPO_DIR/.env" "VITE_MEMBER_GRAPHQL_URL")"
+if [[ -z "$GRAPHQL_URL" ]]; then
+  GRAPHQL_URL="https://api-synago.firstlovecenter.com/graphql"
+fi
+
 USE_EXCHANGE_SWIFT="true"
 if [[ "$TOKEN_EXCHANGE" == "0" || "$TOKEN_EXCHANGE" == "false" ]]; then
   USE_EXCHANGE_SWIFT="false"
@@ -58,6 +70,8 @@ cat > "$OUT_FILE" <<EOF
 
 enum GeneratedConfigValues {
     static let apiOrigin = "$(escape_swift "$API_ORIGIN")"
+    static let authApiBase = "$(escape_swift "$AUTH_API_BASE")"
+    static let graphqlURL = "$(escape_swift "$GRAPHQL_URL")"
     static let supabaseURL = "$(escape_swift "$SUPABASE_URL")"
     static let supabasePublishableKey = "$(escape_swift "$SUPABASE_KEY")"
     static let useSupabaseTokenExchange = ${USE_EXCHANGE_SWIFT}

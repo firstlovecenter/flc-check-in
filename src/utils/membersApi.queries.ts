@@ -74,38 +74,31 @@ const LEADER_OR_ADMIN_OR_FILTER = `OR: [
 export const GET_MEMBER_BY_ID = gql`
   ${MEMBER_FIELDS}
   query GetMemberById($id: ID!) {
-    members(where: { id_EQ: $id }, limit: 1) {
+    members(where: { id: { eq: $id } }) {
       ...MemberFields
     }
   }
 `
 
-// ─── GET_MEMBER_BY_EMAIL ────────────────────────────────────────────────────
-// Fallback lookup when the JWT's userId doesn't match the FLC member graph id
-// (the auth API and the member graph may use different ID systems).
 export const GET_MEMBER_BY_EMAIL = gql`
   ${MEMBER_FIELDS}
   query GetMemberByEmail($email: String!) {
-    members(where: { email_EQ: $email }, limit: 1) {
+    members(where: { email: { eq: $email } }) {
       ...MemberFields
     }
   }
 `
 
-// Login lookup when both auth-system ID and email are available. The two
-// identifiers may belong to different ID systems, so query both in one graph
-// round trip instead of issuing two concurrent requests per login.
 export const GET_MEMBER_BY_ID_OR_EMAIL = gql`
   ${MEMBER_FIELDS}
   query GetMemberByIdOrEmail($id: ID!, $email: String!) {
     members(
       where: {
         OR: [
-          { id_EQ: $id },
-          { email_EQ: $email }
+          { id: { eq: $id } },
+          { email: { eq: $email } }
         ]
       }
-      limit: 2
     ) {
       ...MemberFields
     }
@@ -134,7 +127,7 @@ export const GET_MEMBERS_FOR_BACENTA = gql`
     members(
       where: {
         OR: [
-          { leadsBacenta_SOME: { id_EQ: $churchId } }
+          { leadsBacenta: { some: { id: { eq: $churchId } } } }
         ]
       }
     ) {
@@ -149,9 +142,9 @@ export const GET_MEMBERS_FOR_GOVERNORSHIP = gql`
     members(
       where: {
         OR: [
-          { leadsGovernorship_SOME: { id_EQ: $churchId } },
-          { isAdminForGovernorship_SOME: { id_EQ: $churchId } },
-          { leadsBacenta_SOME: { governorship: { id_EQ: $churchId } } }
+          { leadsGovernorship: { some: { id: { eq: $churchId } } } },
+          { isAdminForGovernorship: { some: { id: { eq: $churchId } } } },
+          { leadsBacenta: { some: { governorship: { id: { eq: $churchId } } } } }
         ]
       }
     ) {
@@ -166,11 +159,11 @@ export const GET_MEMBERS_FOR_COUNCIL = gql`
     members(
       where: {
         OR: [
-          { leadsCouncil_SOME: { id_EQ: $churchId } },
-          { isAdminForCouncil_SOME: { id_EQ: $churchId } },
-          { leadsGovernorship_SOME: { council: { id_EQ: $churchId } } },
-          { isAdminForGovernorship_SOME: { council: { id_EQ: $churchId } } },
-          { leadsBacenta_SOME: { governorship: { council: { id_EQ: $churchId } } } }
+          { leadsCouncil: { some: { id: { eq: $churchId } } } },
+          { isAdminForCouncil: { some: { id: { eq: $churchId } } } },
+          { leadsGovernorship: { some: { council: { id: { eq: $churchId } } } } },
+          { isAdminForGovernorship: { some: { council: { id: { eq: $churchId } } } } },
+          { leadsBacenta: { some: { governorship: { council: { id: { eq: $churchId } } } } } }
         ]
       }
     ) {
@@ -185,13 +178,13 @@ export const GET_MEMBERS_FOR_STREAM = gql`
     members(
       where: {
         OR: [
-          { leadsStream_SOME: { id_EQ: $churchId } },
-          { isAdminForStream_SOME: { id_EQ: $churchId } },
-          { leadsCouncil_SOME: { stream: { id_EQ: $churchId } } },
-          { isAdminForCouncil_SOME: { stream: { id_EQ: $churchId } } },
-          { leadsGovernorship_SOME: { council: { stream: { id_EQ: $churchId } } } },
-          { isAdminForGovernorship_SOME: { council: { stream: { id_EQ: $churchId } } } },
-          { leadsBacenta_SOME: { governorship: { council: { stream: { id_EQ: $churchId } } } } }
+          { leadsStream: { some: { id: { eq: $churchId } } } },
+          { isAdminForStream: { some: { id: { eq: $churchId } } } },
+          { leadsCouncil: { some: { stream: { id: { eq: $churchId } } } } },
+          { isAdminForCouncil: { some: { stream: { id: { eq: $churchId } } } } },
+          { leadsGovernorship: { some: { council: { stream: { id: { eq: $churchId } } } } } },
+          { isAdminForGovernorship: { some: { council: { stream: { id: { eq: $churchId } } } } } },
+          { leadsBacenta: { some: { governorship: { council: { stream: { id: { eq: $churchId } } } } } } }
         ]
       }
     ) {
@@ -206,15 +199,15 @@ export const GET_MEMBERS_FOR_CAMPUS = gql`
     members(
       where: {
         OR: [
-          { leadsCampus_SOME: { id_EQ: $churchId } },
-          { isAdminForCampus_SOME: { id_EQ: $churchId } },
-          { leadsStream_SOME: { campus: { id_EQ: $churchId } } },
-          { isAdminForStream_SOME: { campus: { id_EQ: $churchId } } },
-          { leadsCouncil_SOME: { stream: { campus: { id_EQ: $churchId } } } },
-          { isAdminForCouncil_SOME: { stream: { campus: { id_EQ: $churchId } } } },
-          { leadsGovernorship_SOME: { council: { stream: { campus: { id_EQ: $churchId } } } } },
-          { isAdminForGovernorship_SOME: { council: { stream: { campus: { id_EQ: $churchId } } } } },
-          { leadsBacenta_SOME: { governorship: { council: { stream: { campus: { id_EQ: $churchId } } } } } }
+          { leadsCampus: { some: { id: { eq: $churchId } } } },
+          { isAdminForCampus: { some: { id: { eq: $churchId } } } },
+          { leadsStream: { some: { campus: { id: { eq: $churchId } } } } },
+          { isAdminForStream: { some: { campus: { id: { eq: $churchId } } } } },
+          { leadsCouncil: { some: { stream: { campus: { id: { eq: $churchId } } } } } },
+          { isAdminForCouncil: { some: { stream: { campus: { id: { eq: $churchId } } } } } },
+          { leadsGovernorship: { some: { council: { stream: { campus: { id: { eq: $churchId } } } } } } },
+          { isAdminForGovernorship: { some: { council: { stream: { campus: { id: { eq: $churchId } } } } } } },
+          { leadsBacenta: { some: { governorship: { council: { stream: { campus: { id: { eq: $churchId } } } } } } } }
         ]
       }
     ) {
@@ -229,17 +222,17 @@ export const GET_MEMBERS_FOR_OVERSIGHT = gql`
     members(
       where: {
         OR: [
-          { leadsOversight_SOME: { id_EQ: $churchId } },
-          { isAdminForOversight_SOME: { id_EQ: $churchId } },
-          { leadsCampus_SOME: { oversight: { id_EQ: $churchId } } },
-          { isAdminForCampus_SOME: { oversight: { id_EQ: $churchId } } },
-          { leadsStream_SOME: { campus: { oversight: { id_EQ: $churchId } } } },
-          { isAdminForStream_SOME: { campus: { oversight: { id_EQ: $churchId } } } },
-          { leadsCouncil_SOME: { stream: { campus: { oversight: { id_EQ: $churchId } } } } },
-          { isAdminForCouncil_SOME: { stream: { campus: { oversight: { id_EQ: $churchId } } } } },
-          { leadsGovernorship_SOME: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } },
-          { isAdminForGovernorship_SOME: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } },
-          { leadsBacenta_SOME: { governorship: { council: { stream: { campus: { oversight: { id_EQ: $churchId } } } } } } }
+          { leadsOversight: { some: { id: { eq: $churchId } } } },
+          { isAdminForOversight: { some: { id: { eq: $churchId } } } },
+          { leadsCampus: { some: { oversight: { id: { eq: $churchId } } } } },
+          { isAdminForCampus: { some: { oversight: { id: { eq: $churchId } } } } },
+          { leadsStream: { some: { campus: { oversight: { id: { eq: $churchId } } } } } },
+          { isAdminForStream: { some: { campus: { oversight: { id: { eq: $churchId } } } } } },
+          { leadsCouncil: { some: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } },
+          { isAdminForCouncil: { some: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } },
+          { leadsGovernorship: { some: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } },
+          { isAdminForGovernorship: { some: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } },
+          { leadsBacenta: { some: { governorship: { council: { stream: { campus: { oversight: { id: { eq: $churchId } } } } } } } } }
         ]
       }
     ) {
@@ -254,19 +247,19 @@ export const GET_MEMBERS_FOR_DENOMINATION = gql`
     members(
       where: {
         OR: [
-          { leadsDenomination_SOME: { id_EQ: $churchId } },
-          { isAdminForDenomination_SOME: { id_EQ: $churchId } },
-          { leadsOversight_SOME: { denomination: { id_EQ: $churchId } } },
-          { isAdminForOversight_SOME: { denomination: { id_EQ: $churchId } } },
-          { leadsCampus_SOME: { oversight: { denomination: { id_EQ: $churchId } } } },
-          { isAdminForCampus_SOME: { oversight: { denomination: { id_EQ: $churchId } } } },
-          { leadsStream_SOME: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } },
-          { isAdminForStream_SOME: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } },
-          { leadsCouncil_SOME: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } },
-          { isAdminForCouncil_SOME: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } },
-          { leadsGovernorship_SOME: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } },
-          { isAdminForGovernorship_SOME: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } },
-          { leadsBacenta_SOME: { governorship: { council: { stream: { campus: { oversight: { denomination: { id_EQ: $churchId } } } } } } } }
+          { leadsDenomination: { some: { id: { eq: $churchId } } } },
+          { isAdminForDenomination: { some: { id: { eq: $churchId } } } },
+          { leadsOversight: { some: { denomination: { id: { eq: $churchId } } } } },
+          { isAdminForOversight: { some: { denomination: { id: { eq: $churchId } } } } },
+          { leadsCampus: { some: { oversight: { denomination: { id: { eq: $churchId } } } } } },
+          { isAdminForCampus: { some: { oversight: { denomination: { id: { eq: $churchId } } } } } },
+          { leadsStream: { some: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } },
+          { isAdminForStream: { some: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } },
+          { leadsCouncil: { some: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } },
+          { isAdminForCouncil: { some: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } },
+          { leadsGovernorship: { some: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } },
+          { isAdminForGovernorship: { some: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } },
+          { leadsBacenta: { some: { governorship: { council: { stream: { campus: { oversight: { denomination: { id: { eq: $churchId } } } } } } } } } }
         ]
       }
     ) {
@@ -583,12 +576,12 @@ export const CHILD_LEADER_QUERIES = {
 // the response (~1700 rows on prod).
 export const SEARCH_CHURCHES = gql`
   query SearchChurches($q: String!, $qLower: String!, $limit: Int!) {
-    denominations(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-    oversights(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-    campuses(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-    streams(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-    councils(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
-    governorships(where: { OR: [{ name_CONTAINS: $q }, { name_CONTAINS: $qLower }] }, limit: $limit) { id name }
+    denominations(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+    oversights(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+    campuses(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+    streams(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+    councils(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
+    governorships(where: { OR: [{ name: { contains: $q } }, { name: { contains: $qLower } }] }, limit: $limit) { id name }
   }
 `
 
@@ -598,14 +591,14 @@ export const SEARCH_MEMBERS_BY_NAME = gql`
     members(
       where: {
         OR: [
-          { firstName_CONTAINS: $q }
-          { firstName_CONTAINS: $qLower }
-          { lastName_CONTAINS: $q }
-          { lastName_CONTAINS: $qLower }
-          { firstName_STARTS_WITH: $q }
-          { firstName_STARTS_WITH: $qLower }
-          { lastName_STARTS_WITH: $q }
-          { lastName_STARTS_WITH: $qLower }
+          { firstName: { contains: $q } }
+          { firstName: { contains: $qLower } }
+          { lastName: { contains: $q } }
+          { lastName: { contains: $qLower } }
+          { firstName: { startsWith: $q } }
+          { firstName: { startsWith: $qLower } }
+          { lastName: { startsWith: $q } }
+          { lastName: { startsWith: $qLower } }
         ]
       }
       limit: $limit

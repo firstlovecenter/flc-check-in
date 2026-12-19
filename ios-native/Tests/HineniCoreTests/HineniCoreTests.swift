@@ -332,4 +332,35 @@ final class HineniCoreTests: XCTestCase {
         let sorted = PresetVenues.sorted(custom: [custom], favoriteIds: ["anagkazo-great-hall", "custom-1"])
         XCTAssertEqual(sorted.prefix(2).map(\.id), ["anagkazo-great-hall", "custom-1"])
     }
+
+    func testAppUserMergingGraphMemberHydratesAllMultiHierarchyRoles() {
+        let jwtUser = AppUser(
+            userId: "auth-1",
+            email: "leader@flc.org",
+            roles: ["leaderBacenta"],
+            level: .bacenta,
+            churchScopes: ChurchScopes(leadsBacentaOf: ChurchNodeRef(id: "b-1", name: "Grace"))
+        )
+        let neo4jMember = GraphMember(
+            id: "member-42",
+            firstName: "Samuel",
+            lastName: "Aduteye",
+            email: "leader@flc.org",
+            leadsBacenta: [ChurchNodeRef(id: "b-1", name: "Grace"), ChurchNodeRef(id: "b-2", name: "Faith")],
+            leadsGovernorship: [ChurchNodeRef(id: "g-1", name: "Zion")],
+            isAdminForStream: [ChurchNodeRef(id: "s-1", name: "Colossians")],
+            isAdminForDenomination: [ChurchNodeRef(id: "d-1", name: "FLC Global")]
+        )
+        let hydrated = jwtUser.mergingGraphMember(neo4jMember)
+        XCTAssertEqual(hydrated.graphMemberId, "member-42")
+        XCTAssertTrue(hydrated.isAdmin)
+        XCTAssertTrue(hydrated.isSuperAdmin)
+        XCTAssertTrue(RoleScopes.canCreateMeetings(hydrated))
+        let hats = RoleScopes.getUserRoleScopes(hydrated)
+        XCTAssertEqual(hats.count, 5)
+        XCTAssertTrue(hats.contains(where: { $0.churchId == "b-2" && $0.level == .bacenta }))
+        XCTAssertTrue(hats.contains(where: { $0.churchId == "g-1" && $0.level == .governorship && $0.source == .leader }))
+        XCTAssertTrue(hats.contains(where: { $0.churchId == "s-1" && $0.level == .stream && $0.source == .admin }))
+        XCTAssertTrue(hats.contains(where: { $0.churchId == "d-1" && $0.level == .denomination && $0.source == .admin }))
+    }
 }

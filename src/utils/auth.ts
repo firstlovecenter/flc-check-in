@@ -47,16 +47,138 @@ function loadPersistedChurchContext(): Record<string, { id: string; name: string
   }
 }
 
+const GRAPH_ROLES_STORAGE_KEY = 'flc:graphRoles:v1'
+
+const GRAPH_EDGE_KEYS = [
+  'leadsBacenta', 'leadsGovernorship', 'leadsCouncil', 'leadsStream', 'leadsCampus', 'leadsOversight', 'leadsDenomination',
+  'isAdminForGovernorship', 'isAdminForCouncil', 'isAdminForStream', 'isAdminForCampus', 'isAdminForOversight', 'isAdminForDenomination',
+] as const
+
+interface PersistedGraphRoles {
+  memberId?: string
+  email?: string
+  pictureUrl?: string
+  title?: string
+  firstName?: string
+  lastName?: string
+  roles: string[]
+  edges: Record<string, Array<{ id: string; name?: string }>>
+  updatedAt: number
+}
+
+function slimRefs(arr: any): Array<{ id: string; name?: string }> {
+  if (!Array.isArray(arr)) return []
+  return arr
+    .filter((x: any) => typeof x?.id === 'string' && x.id)
+    .map((x: any) => ({ id: x.id, ...(x.name ? { name: x.name } : {}) }))
+}
+
+function deriveRolesFromMember(member: any): string[] {
+  const roles = new Set<string>()
+  const add = (key: string, role: string) => {
+    if (Array.isArray(member?.[key]) && member[key].length > 0) roles.add(role)
+  }
+  add('leadsBacenta', 'leaderBacenta')
+  add('leadsGovernorship', 'leaderGovernorship')
+  add('leadsCouncil', 'leaderCouncil')
+  add('leadsStream', 'leaderStream')
+  add('leadsCampus', 'leaderCampus')
+  add('leadsOversight', 'leaderOversight')
+  add('leadsDenomination', 'leaderDenomination')
+  add('isAdminForGovernorship', 'adminGovernorship')
+  add('isAdminForCouncil', 'adminCouncil')
+  add('isAdminForStream', 'adminStream')
+  add('isAdminForCampus', 'adminCampus')
+  add('isAdminForOversight', 'adminOversight')
+  add('isAdminForDenomination', 'adminDenomination')
+  return [...roles]
+}
+
+export function persistGraphMemberRoles(member: any): boolean {
+  if (!member?.id) return false
+  const edges: Record<string, Array<{ id: string; name?: string }>> = {}
+  for (const k of GRAPH_EDGE_KEYS) {
+    const slim = slimRefs(member[k])
+    if (slim.length > 0) edges[k] = slim
+  }
+  const next: PersistedGraphRoles = {
+    memberId: member.id,
+    email: typeof member.email === 'string' ? member.email.toLowerCase().trim() : undefined,
+    pictureUrl: typeof member.pictureUrl === 'string' ? member.pictureUrl : undefined,
+    title: typeof member.title === 'object' ? member.title?.name : member.title,
+    firstName: typeof member.firstName === 'string' ? member.firstName : undefined,
+    lastName: typeof member.lastName === 'string' ? member.lastName : undefined,
+    roles: deriveRolesFromMember(member),
+    edges,
+    updatedAt: Date.now(),
+  }
+  try {
+    const prevRaw = localStorage.getItem(GRAPH_ROLES_STORAGE_KEY)
+    const prev = prevRaw ? JSON.parse(prevRaw) : null
+    const sigPrev = prev ? JSON.stringify({ roles: prev.roles, edges: prev.edges, memberId: prev.memberId }) : ''
+    const sigNext = JSON.stringify({ roles: next.roles, edges: next.edges, memberId: next.memberId })
+    localStorage.setItem(GRAPH_ROLES_STORAGE_KEY, JSON.stringify(next))
+    if (sigPrev !== sigNext) {
+      try { window.dispatchEvent(new Event('flc:privileges-changed')) } catch { /* SSR */ }
+      return true
+    }
+  } catch { /* quota / private mode */ }
+  return false
+}
+
+function loadPersistedGraphMemberRoles(userId?: string, email?: string): PersistedGraphRoles | null {
+  try {
+    const raw = localStorage.getItem(GRAPH_ROLES_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as PersistedGraphRoles
+    if (!parsed || typeof parsed !== 'object') return null
+    const idMatch = userId && parsed.memberId && parsed.memberId === userId
+    const emailMatch = email && parsed.email && parsed.email.toLowerCase() === email.toLowerCase()
+    if (!idMatch && !emailMatch) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function clearPersistedGraphMemberRoles() {
+  try { localStorage.removeItem(GRAPH_ROLES_STORAGE_KEY) } catch { /* ignore */ }
+}
+
+function mergeGraphRolesIntoPayload(payload: any): any {
+  const uid = payload?.userId ?? payload?.id ?? payload?.sub
+  const email = payload?.email
+  const cached = loadPersistedGraphMemberRoles(uid, email)
+  if (!cached) return payload
+  const merged = { ...payload }
+  merged.roles = mergeRoleLists(payload?.roles, cached.roles)
+  if (cached.memberId && !merged.graphMemberId) merged.graphMemberId = cached.memberId
+  if (cached.pictureUrl && !merged.pictureUrl) merged.pictureUrl = cached.pictureUrl
+  if (cached.firstName && !merged.firstName) merged.firstName = cached.firstName
+  if (cached.lastName && !merged.lastName) merged.lastName = cached.lastName
+  if (cached.title && !merged.title) merged.title = cached.title
+  for (const k of GRAPH_EDGE_KEYS) {
+    const extra = cached.edges?.[k]
+    if (!Array.isArray(extra) || extra.length === 0) continue
+    const existing = Array.isArray(merged[k]) ? merged[k] : []
+    const seen = new Set(existing.map((x: any) => x?.id).filter(Boolean))
+    merged[k] = [...existing, ...extra.filter((x) => !seen.has(x.id))]
+  }
+  return merged
+}
+
 /** Merge church-level IDs that are missing from `payload` with whatever was
  *  persisted from the last login/refresh API response. JWT values always win. */
 function mergeChurchContext(payload: any): any {
   const saved = loadPersistedChurchContext()
-  if (!saved) return payload
-  const merged = { ...payload }
-  for (const lvl of CHURCH_LEVELS) {
-    if (!merged[lvl]?.id && saved[lvl]?.id) merged[lvl] = saved[lvl]
-  }
-  return merged
+  const base = !saved ? payload : (() => {
+    const merged = { ...payload }
+    for (const lvl of CHURCH_LEVELS) {
+      if (!merged[lvl]?.id && saved[lvl]?.id) merged[lvl] = saved[lvl]
+    }
+    return merged
+  })()
+  return mergeGraphRolesIntoPayload(base)
 }
 
 /** Persist church refs from a Supabase member_profiles row to localStorage.
@@ -577,7 +699,8 @@ export function withActiveChurch(user, church) {
 // (no CORS); native (Capacitor) calls are cross-origin and rely on the CORS
 // headers the proxy functions set for the native shells (api/_cors.js).
 function authApiUrl() {
-  return `${apiOrigin()}/api/flc-auth`
+  const raw = (import.meta.env.VITE_AUTH_API_URL || 'https://auth.firstlovecenter.com').trim()
+  return raw.replace(/\/+$/, '').replace(/\/login$/i, '')
 }
 
 export async function loginWithCredentials(email, password) {
@@ -611,6 +734,7 @@ export async function loginWithCredentials(email, password) {
   // grant cannot outlive the allowlists that produced it.
   localStorage.removeItem('superAdminOverride')
   localStorage.removeItem('superViewerOverride')
+  clearPersistedGraphMemberRoles()
   // Clear persisted eligibility cache so the new SA/SV status is picked up
   // immediately rather than waiting for the 30-min localStorage TTL to expire.
   try {
@@ -648,6 +772,7 @@ export function logout() {
   localStorage.removeItem('superAdminOverride');
   localStorage.removeItem('superViewerOverride');
   localStorage.removeItem('churchContext');
+  clearPersistedGraphMemberRoles();
   // Minted Supabase token (MINTED_TOKEN_STORAGE_KEY in supabaseTokenExchange.ts).
   localStorage.removeItem('flc:sbAccessToken');
   import('./graphProfileSync').then(({ clearGraphProfileSyncMarker }) => {

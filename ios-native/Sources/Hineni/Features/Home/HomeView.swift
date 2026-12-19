@@ -139,6 +139,7 @@ struct HomeView: View {
                 }
             }
             .refreshable {
+                await appState.refreshRolesFromNeo4j(force: true)
                 await loadEvents()
             }
             .task {
