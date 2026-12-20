@@ -23,7 +23,8 @@ let package = Package(
         .target(
             name: "Hineni",
             dependencies: ["HineniCore"],
-            path: "Sources/Hineni"
+            path: "Sources/Hineni",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "HineniCoreTests",

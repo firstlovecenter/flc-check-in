@@ -39,6 +39,13 @@ struct ProfileView: View {
         pushAll(.governorship, member.isAdminForGovernorship, "Admin")
         pushAll(.bacenta, member.leadsBacenta, "Leader")
 
+        for assignment in member.specialistRoles ?? [] {
+            guard !assignment.churchName.isEmpty else { continue }
+            let k = "\(assignment.level.rawValue):\(assignment.churchId):\(assignment.roleCode)"
+            guard seen.insert(k).inserted else { continue }
+            out.append((id: k, level: assignment.level, name: assignment.churchName, role: assignment.displayRole))
+        }
+
         if let b = member.bacenta, let bname = b.name, !bname.isEmpty {
             let k = "bacenta:\(b.id):Member"
             if seen.insert(k).inserted {

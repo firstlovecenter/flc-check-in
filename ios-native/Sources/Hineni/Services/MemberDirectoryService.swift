@@ -575,6 +575,31 @@ actor MemberDirectoryService {
             return raw["title"] as? String
         }()
 
+        let specialistRoleFields: [(field: String, level: ScopeLevel, roleCode: String)] = [
+            ("isArrivalsAdminForGovernorship", .governorship, "arrivalsAdminGovernorship"),
+            ("isArrivalsAdminForCouncil", .council, "arrivalsAdminCouncil"),
+            ("isArrivalsAdminForStream", .stream, "arrivalsAdminStream"),
+            ("isArrivalsAdminForCampus", .campus, "arrivalsAdminCampus"),
+            ("isArrivalsCounterForStream", .stream, "arrivalsCounterStream"),
+            ("isArrivalsPayerForCouncil", .council, "arrivalsPayerCouncil"),
+            ("isTellerForStream", .stream, "tellerStream"),
+        ]
+        var specialistRoles: [GraphSpecialistRoleAssignment] = []
+        var seenSpecialistRoles = Set<String>()
+        for field in specialistRoleFields {
+            for ref in refs(field.field) {
+                guard let name = ref.name, !name.isEmpty else { continue }
+                let key = "\(field.roleCode):\(ref.id)"
+                guard seenSpecialistRoles.insert(key).inserted else { continue }
+                specialistRoles.append(GraphSpecialistRoleAssignment(
+                    roleCode: field.roleCode,
+                    level: field.level,
+                    churchId: ref.id,
+                    churchName: name
+                ))
+            }
+        }
+
         return GraphMember(
             id: id,
             titleName: titleName,
@@ -600,6 +625,7 @@ actor MemberDirectoryService {
             isAdminForCampus: refs("isAdminForCampus"),
             isAdminForOversight: refs("isAdminForOversight"),
             isAdminForDenomination: refs("isAdminForDenomination"),
+            specialistRoles: specialistRoles,
             scopeChains: chains
         )
     }
@@ -632,6 +658,13 @@ actor MemberDirectoryService {
       isAdminForCampus { id name oversight { id name denomination { id name } } }
       isAdminForOversight { id name denomination { id name } }
       isAdminForDenomination { id name }
+      isArrivalsAdminForGovernorship { id name }
+      isArrivalsAdminForCouncil { id name }
+      isArrivalsAdminForStream { id name }
+      isArrivalsAdminForCampus { id name }
+      isArrivalsCounterForStream { id name }
+      isArrivalsPayerForCouncil { id name }
+      isTellerForStream { id name }
     }
     """
 

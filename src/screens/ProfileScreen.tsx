@@ -42,8 +42,15 @@ function buildAllHierarchyRoles(member: any) {
   pushAll('stream', member.isAdminForStream, 'Admin')
   pushAll('council', member.leadsCouncil, 'Leader')
   pushAll('council', member.isAdminForCouncil, 'Admin')
+  pushAll('council', member.isArrivalsAdminForCouncil, 'Arrivals Admin')
+  pushAll('council', member.isArrivalsPayerForCouncil, 'Arrivals Payer')
   pushAll('governorship', member.leadsGovernorship, 'Leader')
   pushAll('governorship', member.isAdminForGovernorship, 'Admin')
+  pushAll('governorship', member.isArrivalsAdminForGovernorship, 'Arrivals Admin')
+  pushAll('stream', member.isArrivalsAdminForStream, 'Arrivals Admin')
+  pushAll('stream', member.isArrivalsCounterForStream, 'Arrivals Counter')
+  pushAll('stream', member.isTellerForStream, 'Teller')
+  pushAll('campus', member.isArrivalsAdminForCampus, 'Arrivals Admin')
   pushAll('bacenta', member.leadsBacenta, 'Leader')
 
   if (member.bacenta?.id && member.bacenta?.name) {

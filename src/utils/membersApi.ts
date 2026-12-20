@@ -358,6 +358,13 @@ function derivedRoles(m) {
   add(m.isAdminForCampus,         'adminCampus')
   add(m.isAdminForOversight,      'adminOversight')
   add(m.isAdminForDenomination,   'adminDenomination')
+  add(m.isArrivalsAdminForGovernorship, 'arrivalsAdminGovernorship')
+  add(m.isArrivalsAdminForCouncil,      'arrivalsAdminCouncil')
+  add(m.isArrivalsAdminForStream,       'arrivalsAdminStream')
+  add(m.isArrivalsAdminForCampus,       'arrivalsAdminCampus')
+  add(m.isArrivalsCounterForStream,     'arrivalsCounterStream')
+  add(m.isArrivalsPayerForCouncil,      'arrivalsPayerCouncil')
+  add(m.isTellerForStream,              'tellerStream')
   return [...roles]
 }
 

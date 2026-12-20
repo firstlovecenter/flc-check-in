@@ -19,15 +19,12 @@ struct LoginView: View {
                 VStack(spacing: 24) {
                     // Ambient brand header
                     VStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .fill(HineniTheme.brandPink.gradient)
-                                .frame(width: 72, height: 72)
-                                .shadow(color: HineniTheme.brandPink.opacity(0.35), radius: 14, x: 0, y: 6)
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 34))
-                                .foregroundStyle(.white)
-                        }
+                        Image("FirstLoveLogo", bundle: .module)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 116, height: 116)
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .shadow(color: HineniTheme.brandPink.opacity(0.28), radius: 16, x: 0, y: 7)
                         Text("Hineni")
                             .font(.system(size: 32, weight: .bold))
                             .foregroundStyle(HineniTheme.foreground)

@@ -6,4 +6,5 @@ DerivedData/
 .swiftpm/
 .netrc
 /xtool
+/.bsp
 Sources/Hineni/Services/GeneratedConfig.swift

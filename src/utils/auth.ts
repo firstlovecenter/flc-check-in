@@ -303,12 +303,17 @@ function normalizeChurchContexts(member) {
     ...(member?.isAdminForCampus || []).map((x) => toContext(x, 'campus', 'Campus Admin')),
     ...(member?.leadsStream || []).map((x) => toContext(x, 'stream', 'Stream Lead')),
     ...(member?.isAdminForStream || []).map((x) => toContext(x, 'stream', 'Stream Admin')),
+    ...(member?.isArrivalsAdminForStream || []).map((x) => toContext(x, 'stream', 'Stream Arrivals Admin')),
+    ...(member?.isArrivalsCounterForStream || []).map((x) => toContext(x, 'stream', 'Stream Arrivals Counter')),
+    ...(member?.isTellerForStream || []).map((x) => toContext(x, 'stream', 'Stream Teller')),
     ...(member?.leadsCouncil || []).map((x) => toContext(x, 'council', 'Council Lead')),
     ...(member?.isAdminForCouncil || []).map((x) => toContext(x, 'council', 'Council Admin')),
     ...(member?.isArrivalsAdminForCouncil || []).map((x) => toContext(x, 'council', 'Council Arrivals Admin')),
+    ...(member?.isArrivalsPayerForCouncil || []).map((x) => toContext(x, 'council', 'Council Arrivals Payer')),
     ...(member?.leadsGovernorship || []).map((x) => toContext(x, 'governorship', 'Governorship Lead')),
     ...(member?.isAdminForGovernorship || []).map((x) => toContext(x, 'governorship', 'Governorship Admin')),
     ...(member?.isArrivalsAdminForGovernorship || []).map((x) => toContext(x, 'governorship', 'Governorship Arrivals Admin')),
+    ...(member?.isArrivalsAdminForCampus || []).map((x) => toContext(x, 'campus', 'Campus Arrivals Admin')),
     ...(member?.leadsBacenta || []).map((x) => toContext(x, 'bacenta', 'Bacenta Lead')),
   ].filter(Boolean)
 

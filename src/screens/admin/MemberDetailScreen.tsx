@@ -11,18 +11,62 @@ import { cn } from '../../lib/utils'
 import {
   getMemberProfile, listEventsAttendedByMember,
 } from '../../utils/supabaseCheckins'
+import { getMemberById } from '../../utils/membersApi'
 
 type Status = 'loading' | 'ok' | 'error'
 
 const EVENTS_PAGE_SIZE = 5
 
 const HIERARCHY_KEYS = ['denomination', 'oversight', 'campus', 'stream', 'council', 'governorship', 'bacenta'] as const
+const ROLE_RELATIONS: Array<[string, string, string]> = [
+  ['leadsDenomination', 'denomination', 'Leader'],
+  ['isAdminForDenomination', 'denomination', 'Admin'],
+  ['leadsOversight', 'oversight', 'Leader'],
+  ['isAdminForOversight', 'oversight', 'Admin'],
+  ['leadsCampus', 'campus', 'Leader'],
+  ['isAdminForCampus', 'campus', 'Admin'],
+  ['leadsStream', 'stream', 'Leader'],
+  ['isAdminForStream', 'stream', 'Admin'],
+  ['leadsCouncil', 'council', 'Leader'],
+  ['isAdminForCouncil', 'council', 'Admin'],
+  ['isArrivalsAdminForCouncil', 'council', 'Arrivals Admin'],
+  ['isArrivalsPayerForCouncil', 'council', 'Arrivals Payer'],
+  ['leadsGovernorship', 'governorship', 'Leader'],
+  ['isAdminForGovernorship', 'governorship', 'Admin'],
+  ['isArrivalsAdminForGovernorship', 'governorship', 'Arrivals Admin'],
+  ['isArrivalsAdminForStream', 'stream', 'Arrivals Admin'],
+  ['isArrivalsCounterForStream', 'stream', 'Arrivals Counter'],
+  ['isTellerForStream', 'stream', 'Teller'],
+  ['isArrivalsAdminForCampus', 'campus', 'Arrivals Admin'],
+  ['leadsBacenta', 'bacenta', 'Leader'],
+]
+
+function roleAssignments(member: any) {
+  if (!member) return []
+  const entries: Array<{ id: string; level: string; name: string; role: string }> = []
+  const seen = new Set<string>()
+  for (const [field, level, role] of ROLE_RELATIONS) {
+    for (const church of Array.isArray(member[field]) ? member[field] : []) {
+      if (!church?.id || !church?.name) continue
+      const id = `${level}:${church.id}:${role}`
+      if (seen.has(id)) continue
+      seen.add(id)
+      entries.push({ id, level, name: church.name, role })
+    }
+  }
+  if (member.bacenta?.id && member.bacenta?.name) {
+    const id = `bacenta:${member.bacenta.id}:Member`
+    if (!seen.has(id)) entries.push({ id, level: 'bacenta', name: member.bacenta.name, role: 'Member' })
+  }
+  return entries.sort((a, b) => HIERARCHY_KEYS.indexOf(a.level as typeof HIERARCHY_KEYS[number]) - HIERARCHY_KEYS.indexOf(b.level as typeof HIERARCHY_KEYS[number]))
+}
 
 export default function MemberDetailScreen() {
   const { t } = useTranslation()
   const { memberId = '' } = useParams()
   const [status, setStatus] = useState<Status>('loading')
   const [profile, setProfile] = useState<any | null>(null)
+  const [graphMember, setGraphMember] = useState<any | null>(null)
   const [events, setEvents] = useState<any[]>([])
   const [error, setError] = useState<string | null>(null)
   const eventsPage = useClientPagination(events, EVENTS_PAGE_SIZE, events.length)
@@ -30,11 +74,13 @@ export default function MemberDetailScreen() {
     setStatus('loading')
     setError(null)
     try {
-      const [p, evs] = await Promise.all([
+      const [p, evs, graph] = await Promise.all([
         getMemberProfile(memberId),
         listEventsAttendedByMember(memberId),
+        getMemberById(memberId).catch(() => null),
       ])
       setProfile(p)
+      setGraphMember(graph)
       setEvents(evs || [])
       setStatus('ok')
     } catch (err: any) {
@@ -51,6 +97,7 @@ export default function MemberDetailScreen() {
   const initials = profile
     ? [profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('').toUpperCase() || '?'
     : '?'
+  const assignments = roleAssignments(graphMember)
 
   return (
     <PageShell>
@@ -87,14 +134,17 @@ export default function MemberDetailScreen() {
             </div>
 
             {/* Roles */}
-            {Array.isArray(profile.roles) && profile.roles.length > 0 && (
-              <Section title={t('members.detail.roles')}>
-                <div className='flex flex-wrap gap-1.5'>
-                  {profile.roles.map((r: string) => (
-                    <Badge key={r} variant='muted'>
-                      {r}
-                    </Badge>
-                  ))}
+            {(assignments.length > 0 || (Array.isArray(profile.roles) && profile.roles.length > 0)) && (
+              <Section title={assignments.length > 0 ? t('profile.churchRoles') : t('members.detail.roles')}>
+                <div className='flex flex-col gap-1.5'>
+                  {assignments.length > 0
+                    ? assignments.map((assignment) => (
+                      <div key={assignment.id} className='px-3 py-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary'>
+                        <span className='text-sm font-semibold text-foreground'>{assignment.role}</span>
+                        <span className='text-xs text-muted-foreground text-right'>{assignment.name} · {assignment.level}</span>
+                      </div>
+                    ))
+                    : profile.roles.map((r: string) => <Badge key={r} variant='muted'>{r}</Badge>)}
                 </div>
               </Section>
             )}

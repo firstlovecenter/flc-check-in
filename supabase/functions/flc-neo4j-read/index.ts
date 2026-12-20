@@ -215,7 +215,14 @@ const MEMBER_RETURN_CLAUSE = `
     isAdminForStream: [(m)-[:IS_ADMIN_FOR]->(c:Stream) | { ${STREAM_CHAIN_FIELDS} }],
     isAdminForCampus: [(m)-[:IS_ADMIN_FOR]->(c:Campus) | { ${CAMPUS_CHAIN_FIELDS} }],
     isAdminForOversight: [(m)-[:IS_ADMIN_FOR]->(c:Oversight) | { ${OVERSIGHT_CHAIN_FIELDS} }],
-    isAdminForDenomination: [(m)-[:IS_ADMIN_FOR]->(c:Denomination) | { id: c.id, name: c.name }]
+    isAdminForDenomination: [(m)-[:IS_ADMIN_FOR]->(c:Denomination) | { id: c.id, name: c.name }],
+    isArrivalsAdminForGovernorship: [(m)-[:DOES_ARRIVALS_FOR]->(g:Governorship) | { ${GOV_CHAIN_FIELDS} }],
+    isArrivalsAdminForCouncil: [(m)-[:DOES_ARRIVALS_FOR]->(c:Council) | { ${COUNCIL_CHAIN_FIELDS} }],
+    isArrivalsAdminForStream: [(m)-[:DOES_ARRIVALS_FOR]->(c:Stream) | { ${STREAM_CHAIN_FIELDS} }],
+    isArrivalsAdminForCampus: [(m)-[:DOES_ARRIVALS_FOR]->(c:Campus) | { ${CAMPUS_CHAIN_FIELDS} }],
+    isArrivalsCounterForStream: [(m)-[:COUNTS_ARRIVALS_FOR]->(c:Stream) | { ${STREAM_CHAIN_FIELDS} }],
+    isArrivalsPayerForCouncil: [(m)-[:IS_ARRIVALS_PAYER_FOR]->(c:Council) | { ${COUNCIL_CHAIN_FIELDS} }],
+    isTellerForStream: [(m)-[:IS_TELLER_FOR]->(c:Stream) | { ${STREAM_CHAIN_FIELDS} }]
   } AS member
 `
 

@@ -42,6 +42,13 @@ export const MEMBER_FIELDS = gql`
     isAdminForCampus { id name oversight { id name denomination { id name } } }
     isAdminForOversight { id name denomination { id name } }
     isAdminForDenomination { id name }
+    isArrivalsAdminForGovernorship { id name }
+    isArrivalsAdminForCouncil { id name }
+    isArrivalsAdminForStream { id name }
+    isArrivalsAdminForCampus { id name }
+    isArrivalsCounterForStream { id name }
+    isArrivalsPayerForCouncil { id name }
+    isTellerForStream { id name }
   }
 `
 

@@ -883,6 +883,34 @@ public struct ChurchSearchResult: Codable, Sendable, Equatable, Identifiable, Ha
     }
 }
 
+/// Non-hierarchical ministry assignments exposed by Synago's member graph.
+/// These are shown as member roles but do not create event-scope hats.
+public struct GraphSpecialistRoleAssignment: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public var id: String { "\(roleCode):\(churchId)" }
+    public let roleCode: String
+    public let level: ScopeLevel
+    public let churchId: String
+    public let churchName: String
+
+    public var displayRole: String {
+        switch roleCode {
+        case "arrivalsAdminGovernorship", "arrivalsAdminCouncil", "arrivalsAdminStream", "arrivalsAdminCampus":
+            return "Arrivals Admin"
+        case "arrivalsCounterStream": return "Arrivals Counter"
+        case "arrivalsPayerCouncil": return "Arrivals Payer"
+        case "tellerStream": return "Teller"
+        default: return roleCode
+        }
+    }
+
+    public init(roleCode: String, level: ScopeLevel, churchId: String, churchName: String) {
+        self.roleCode = roleCode
+        self.level = level
+        self.churchId = churchId
+        self.churchName = churchName
+    }
+}
+
 public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     public var titleName: String?
@@ -908,6 +936,8 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
     public var isAdminForCampus: [ChurchNodeRef]
     public var isAdminForOversight: [ChurchNodeRef]
     public var isAdminForDenomination: [ChurchNodeRef]
+    // Optional so cached GraphMember values written by older app versions still decode.
+    public var specialistRoles: [GraphSpecialistRoleAssignment]?
     public var scopeChains: [ScopeChain]
 
     public init(
@@ -935,6 +965,7 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
         isAdminForCampus: [ChurchNodeRef] = [],
         isAdminForOversight: [ChurchNodeRef] = [],
         isAdminForDenomination: [ChurchNodeRef] = [],
+        specialistRoles: [GraphSpecialistRoleAssignment] = [],
         scopeChains: [ScopeChain] = []
     ) {
         self.id = id
@@ -961,6 +992,7 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
         self.isAdminForCampus = isAdminForCampus
         self.isAdminForOversight = isAdminForOversight
         self.isAdminForDenomination = isAdminForDenomination
+        self.specialistRoles = specialistRoles
         self.scopeChains = scopeChains
     }
 
@@ -1048,6 +1080,7 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
         if !isAdminForCampus.isEmpty { roles.append("adminCampus") }
         if !isAdminForOversight.isEmpty { roles.append("adminOversight") }
         if !isAdminForDenomination.isEmpty { roles.append("adminDenomination") }
+        roles.append(contentsOf: specialistRoles?.map(\.roleCode) ?? [])
         return roles
     }
 }

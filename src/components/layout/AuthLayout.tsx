@@ -75,13 +75,13 @@ export function AuthLayout({
                 background: 'hsl(var(--brand) / 0.22)',
               }}
             />
-            <div className='relative flex h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-[20px] border border-border bg-card shadow-[0_4px_20px_0_rgb(0_0_0/0.10)] dark:shadow-[0_4px_24px_0_rgb(0_0_0/0.30),inset_0_1px_0_rgb(255_255_255/0.06)]'>
+            <div className='relative flex h-[104px] w-[104px] items-center justify-center overflow-hidden rounded-[26px] border border-border bg-card shadow-[0_4px_20px_0_rgb(0_0_0/0.10)] dark:shadow-[0_4px_24px_0_rgb(0_0_0/0.30),inset_0_1px_0_rgb(255_255_255/0.06)]'>
               <img
                 src='/apple-touch-icon.png'
-                alt=''
-                width={44}
-                height={44}
-                className='app-logo size-11 object-contain'
+                alt='First Love Church'
+                width={104}
+                height={104}
+                className='app-logo size-full object-contain'
               />
             </div>
           </div>
