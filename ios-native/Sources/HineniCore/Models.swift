@@ -323,7 +323,7 @@ public struct AppUser: Codable, Sendable, Equatable {
         copy.isAdminForOversight = mergeRefs(copy.isAdminForOversight, member.isAdminForOversight)
         copy.isAdminForDenomination = mergeRefs(copy.isAdminForDenomination, member.isAdminForDenomination)
 
-        let mergedRoles = JWTDecoder.mergeRoleLists([copy.roles, member.derivedRoles])
+        let mergedRoles = JWTDecoder.mergeRoleLists([copy.roles, member.structuralRoles])
         copy.roles = mergedRoles
         copy.level = JWTDecoder.getLevelFromRoles(mergedRoles)
         copy.isSuperAdmin = copy.isSuperAdmin || mergedRoles.contains("superAdmin") || mergedRoles.contains("adminDenomination")
@@ -1065,7 +1065,14 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
         return parts.isEmpty ? (email ?? id) : parts.joined(separator: " ")
     }
 
+    /// Structural roles plus specialist codes, as stored on the Supabase member profile.
     public var derivedRoles: [String] {
+        structuralRoles + (specialistRoles?.map(\.roleCode) ?? [])
+    }
+
+    /// Leader/admin roles only. Specialist codes are left out: `getLevelFromRoles` matches by
+    /// substring, so e.g. "tellerStream" would otherwise raise the user's level to stream.
+    public var structuralRoles: [String] {
         var roles: [String] = []
         if !leadsBacenta.isEmpty { roles.append("leaderBacenta") }
         if !leadsGovernorship.isEmpty { roles.append("leaderGovernorship") }
@@ -1080,7 +1087,6 @@ public struct GraphMember: Codable, Sendable, Equatable, Identifiable {
         if !isAdminForCampus.isEmpty { roles.append("adminCampus") }
         if !isAdminForOversight.isEmpty { roles.append("adminOversight") }
         if !isAdminForDenomination.isEmpty { roles.append("adminDenomination") }
-        roles.append(contentsOf: specialistRoles?.map(\.roleCode) ?? [])
         return roles
     }
 }
