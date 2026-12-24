@@ -92,8 +92,11 @@ struct ProfileView: View {
                     }
 
                     PoimenSectionCard(title: "Profile Setup", systemImage: "person.crop.circle.badge.checkmark", tone: HineniTheme.brandPink) {
-                        BiometricSetupRow()
-                            .padding(10)
+                        VStack(spacing: 14) {
+                            FaceSetupRow()
+                            BiometricLoginRow()
+                        }
+                        .padding(10)
                     }
 
                     PoimenSectionCard(title: "Attendance Summary", systemImage: "checkmark.seal.fill", tone: HineniTheme.present) {

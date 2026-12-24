@@ -8,3 +8,5 @@ DerivedData/
 /xtool
 /.bsp
 Sources/Hineni/Services/GeneratedConfig.swift
+# dist-face, copied by npm run build:face
+Sources/Hineni/FacePage/

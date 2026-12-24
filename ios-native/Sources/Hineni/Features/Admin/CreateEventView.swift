@@ -269,12 +269,12 @@ struct CreateEventView: View {
                         .toggleStyle(SquashToggleStyle())
                     Toggle("Rotating 6-Digit PIN", isOn: $allowPIN)
                         .toggleStyle(SquashToggleStyle())
-                    Toggle("Biometric (Face ID / Fingerprint)", isOn: $allowBiometric)
+                    Toggle("Biometric (Face Recognition)", isOn: $allowBiometric)
                         .toggleStyle(SquashToggleStyle())
                     Toggle("Manual Check-In (Admin)", isOn: $allowManual)
                         .toggleStyle(SquashToggleStyle())
                     if allowBiometric {
-                        Text("Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do.")
+                        Text("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance.")
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
@@ -691,7 +691,7 @@ struct EventEditView: View {
                         .disabled(isActiveLocked || event.status == .ENDED)
                     }
                     if methods.contains(.BIOMETRIC) {
-                        Text("Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do.")
+                        Text("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance.")
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }

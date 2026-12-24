@@ -24,7 +24,8 @@ let package = Package(
             name: "Hineni",
             dependencies: ["HineniCore"],
             path: "Sources/Hineni",
-            resources: [.process("Resources")]
+            // FacePage is copied from ../dist-face (npm run build:face).
+            resources: [.process("Resources"), .copy("FacePage")]
         ),
         .testTarget(
             name: "HineniCoreTests",

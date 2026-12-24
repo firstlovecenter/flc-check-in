@@ -180,7 +180,7 @@ struct CheckInView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                 } else if selectedMethod == .BIOMETRIC {
-                    biometricPanel
+                    FacePanel { await submitFace($0) }
                 } else {
                     VStack(spacing: 16) {
                         RotatingPinDisplayCard(eventId: event.id)
@@ -193,30 +193,6 @@ struct CheckInView: View {
                     }
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private var biometricPanel: some View {
-        if BiometricKey.isAvailable {
-            Text("Confirm it's you with \(BiometricKey.name). Your face or fingerprint never leaves your phone.")
-                .font(.subheadline)
-                .foregroundStyle(HineniTheme.mutedForeground)
-                .multilineTextAlignment(.center)
-            BiometricFirstUseNote()
-            HineniPrimaryButton(
-                title: "Check In with \(BiometricKey.name)",
-                systemImage: BiometricKey.symbol,
-                isLoading: isSubmitting
-            ) {
-                Task { await submitBiometric() }
-            }
-        } else {
-            BannerAlert(
-                kind: .warning,
-                title: "Biometric Check-In Unavailable",
-                message: "\(BiometricKey.name) isn't set up or allowed for this app. Turn it on in Settings, or use another check-in method."
-            )
         }
     }
 
@@ -288,38 +264,23 @@ struct CheckInView: View {
         await performSubmit(method: .PIN, qrToken: nil, pin: pinCode)
     }
 
-    private func submitBiometric() async {
-        guard !isSubmitting else { return }
-        await performSubmit(method: .BIOMETRIC, qrToken: nil, pin: nil)
-    }
-
-    /// Nil when the person cancelled or it could not be confirmed; `errorMessage` then says why.
-    private func confirmBiometric(memberId: String, position: LatLng, fingerprint: String) async -> BiometricProof? {
-        let challenge = await SupabaseClient.shared.biometricChallenge(eventId: event.id, fingerprint: fingerprint)
-        guard let nonce = challenge.nonce else {
-            errorMessage = humanizeCheckInReason(challenge.result)
-            return nil
-        }
-        var proof = BiometricProof(nonce: nonce, lat: position.lat, lng: position.lng)
-        let message = proof.message(eventId: event.id, memberId: memberId, fingerprint: fingerprint)
-        switch await BiometricKey.sign(Data(message.utf8), reason: "Check in to \(event.name)") {
-        case .signed(let publicKey, let signature):
-            proof.publicKey = publicKey
-            proof.signature = signature
-            return proof
-        case .cancelled:
-            return nil
-        case .failed(let message):
-            errorMessage = message
-            return nil
-        }
+    /// Nil once checked in. A refusal is shown in the camera view, so the person can try again there.
+    private func submitFace(_ scan: FaceScan) async -> ScanReply? {
+        guard !isSubmitting, let refusal = await send(method: .BIOMETRIC, face: scan) else { return nil }
+        return ScanReply(ok: false, message: refusal)
     }
 
     private func performSubmit(method: CheckInMethod, qrToken: String?, pin: String?) async {
-        guard let user = appState.currentUser else { return }
-        isSubmitting = true
         isConfirming = true
         errorMessage = nil
+        errorMessage = await send(method: method, qrToken: qrToken, pin: pin)
+        if didCheckInRecord == nil { isConfirming = false }
+    }
+
+    /// Returns why it was refused, or nil when checked in or `hardErrorMessage` took over.
+    private func send(method: CheckInMethod, qrToken: String? = nil, pin: String? = nil, face: FaceScan? = nil) async -> String? {
+        guard let user = appState.currentUser else { return nil }
+        isSubmitting = true
         defer { isSubmitting = false }
 
         do {
@@ -331,14 +292,6 @@ struct CheckInView: View {
             }
             let fp = DeviceFingerprint.getFingerprint()
             let memberId = entry?.snapshotMemberId ?? user.graphMemberId ?? user.userId
-            var proof: BiometricProof?
-            if method == .BIOMETRIC {
-                proof = await confirmBiometric(memberId: memberId, position: pos, fingerprint: fp)
-                guard proof != nil else {
-                    isConfirming = false
-                    return
-                }
-            }
             let res = await SupabaseClient.shared.submitCheckIn(
                 eventId: event.id,
                 memberId: memberId,
@@ -351,7 +304,7 @@ struct CheckInView: View {
                 fingerprint: fp,
                 qrToken: qrToken,
                 pinPlain: pin,
-                biometric: proof
+                face: face
             )
 
             if res.ok {
@@ -370,24 +323,22 @@ struct CheckInView: View {
                     check_in_lng: pos.lng
                 )
                 onCheckedIn?()
-            } else {
-                Haptics.error()
-                isConfirming = false
-                let msg = humanizeCheckInReason(res)
-                if res.reason == "device_already_used" {
-                    hardErrorMessage = msg
-                } else {
-                    errorMessage = msg
-                }
+                return nil
             }
+            Haptics.error()
+            let message = Self.message(for: res)
+            guard res.reason == "device_already_used" else { return message }
+            hardErrorMessage = message
+            return nil
         } catch {
             Haptics.error()
-            isConfirming = false
-            errorMessage = error.userMessage
+            return error.userMessage
         }
     }
 
-    private func humanizeCheckInReason(_ res: SubmitCheckInResult) -> String {
+    /// Plain wording for any check-in the server refused.
+    static func message(for res: SubmitCheckInResult) -> String {
+        if let message = FaceScan.message(for: res.reason) { return message }
         switch res.reason {
         case "outside_fence", "outside_geofence":
             return "Your GPS location is outside the event geofence. Move closer to the venue and refresh GPS."
@@ -432,12 +383,6 @@ struct CheckInView: View {
                 return "This device was already used to check in \(by) for this event."
             }
             return "This device has already been used to check in another leader for this event."
-        case "biometric_expired", "biometric_required":
-            return "That took too long to confirm. Please try again."
-        case "biometric_failed":
-            return "Your face or fingerprint could not be verified. Please try again."
-        case "biometric_other_member":
-            return "This phone is registered to another member for biometric check-in. Use your own phone or another check-in method."
         case "identity_required":
             return "We couldn't confirm your sign-in. Try again, or log out and sign in again."
         case "identity_mismatch":

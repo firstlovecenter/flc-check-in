@@ -5,15 +5,15 @@
 	<key>CFBundleDisplayName</key>
 	<string>Hineni</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.2.0</string>
+	<string>1.3.0</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>5</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Hineni uses the camera to scan event QR codes for check-in.</string>
+	<string>Hineni uses the camera to scan event QR codes and, if you choose, your face for check-in.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Hineni uses Face ID to confirm it is you when you choose biometric check-in. Your face data never leaves your phone.</string>
+	<string>Hineni uses Face ID to unlock the app and sign you in without typing your password.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Hineni uses your location to confirm you are at the event venue when checking in.</string>
 	<key>UILaunchScreen</key>

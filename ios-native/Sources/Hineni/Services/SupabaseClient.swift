@@ -720,23 +720,15 @@ actor SupabaseClient {
         fingerprint: String,
         qrToken: String? = nil,
         pinPlain: String? = nil,
-        biometric: BiometricProof? = nil
+        face: FaceScan? = nil
     ) async -> SubmitCheckInResult {
-        if let biometric {
-            return await checkInResult("biometric-checkin", params: [
-                "event_id": eventId,
-                "member_id": memberId,
-                "member_name": memberName ?? NSNull(),
-                "member_role": memberRole ?? NSNull(),
-                "member_unit": memberUnit ?? NSNull(),
-                "fingerprint": fingerprint,
-                "lat": biometric.lat,
-                "lng": biometric.lng,
-                "nonce": biometric.nonce,
-                "public_key": biometric.publicKey,
-                "signature": biometric.signature,
-                "platform": "ios",
-            ], root: "functions/v1").result
+        if let face {
+            var params = faceCheckInParams(eventId: eventId, scan: face, position: LatLng(lat: lat, lng: lng), fingerprint: fingerprint)
+            params["p_member_id"] = memberId
+            params["p_member_name"] = memberName ?? NSNull()
+            params["p_member_role"] = memberRole ?? NSNull()
+            params["p_member_unit"] = memberUnit ?? NSNull()
+            return await checkInResult("face_checkin", params: params).result
         }
         let params: [String: Any] = [
             "p_event_id": eventId,
@@ -755,42 +747,45 @@ actor SupabaseClient {
     }
 
     /// Nil when the server can't say.
-    func biometricStatus(fingerprint: String) async -> BiometricStatus? {
-        guard let dict = try? await checkInRPC("biometric_status", params: ["p_fingerprint": fingerprint], root: "rest/v1/rpc"),
+    func isFaceSetUp() async -> Bool? {
+        guard let dict = try? await checkInRPC("face_status", params: [:], root: "rest/v1/rpc"),
               dict["ok"] as? Bool == true else { return nil }
-        return BiometricStatus(
-            registered: dict["registered"] as? Bool ?? false,
-            otherPhone: dict["other_phone"] as? Bool ?? false,
-            otherMember: dict["other_member"] as? Bool ?? false
-        )
+        return dict["registered"] as? Bool
     }
 
-    func enrolBiometric(memberId: String, fingerprint: String, nonce: String, publicKey: String, signature: String) async -> SubmitCheckInResult {
-        await checkInResult("biometric-checkin", params: [
-            "action": "enrol",
-            "member_id": memberId,
-            "fingerprint": fingerprint,
-            "nonce": nonce,
-            "public_key": publicKey,
-            "signature": signature,
-            "platform": "ios",
-        ], root: "functions/v1").result
+    /// Only called after the person agreed on screen.
+    func enrolFace(_ scan: FaceScan) async -> SubmitCheckInResult {
+        await checkInResult("face_enrol", params: ["p_templates": scan.templates, "p_consent": true]).result
     }
 
-    /// A one-time code which a Face ID or Touch ID match then signs. No event means setting up the phone.
-    /// `nonce` is nil when the server refused; `result` then holds the reason.
-    func biometricChallenge(eventId: String?, fingerprint: String) async -> (nonce: String?, result: SubmitCheckInResult) {
-        await checkInResult("biometric_challenge", params: ["p_event_id": eventId ?? NSNull(), "p_fingerprint": fingerprint])
+    /// Admins only; the server checks that they administer one of this member's churches.
+    func clearFace(memberId: String) async -> SubmitCheckInResult {
+        await checkInResult("face_delete", params: ["p_member_id": memberId]).result
+    }
+
+    /// At a manager's device: the server finds who this is.
+    func entranceFaceCheckIn(
+        eventId: String, scan: FaceScan, position: LatLng, fingerprint: String
+    ) async -> (result: SubmitCheckInResult, memberName: String?) {
+        await checkInResult(
+            "face_kiosk_checkin", params: faceCheckInParams(eventId: eventId, scan: scan, position: position, fingerprint: fingerprint))
+    }
+
+    private func faceCheckInParams(eventId: String, scan: FaceScan, position: LatLng, fingerprint: String) -> [String: Any] {
+        [
+            "p_event_id": eventId, "p_template": scan.templates[0],
+            "p_lat": position.lat, "p_lng": position.lng, "p_fingerprint": fingerprint,
+        ]
     }
 
     private func checkInResult(
         _ name: String, params: [String: Any], root: String = "rest/v1/rpc"
-    ) async -> (nonce: String?, result: SubmitCheckInResult) {
+    ) async -> (result: SubmitCheckInResult, memberName: String?) {
         do {
             guard let dict = try await checkInRPC(name, params: params, root: root) else {
-                return (nil, SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response"))
+                return (SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response"), nil)
             }
-            return (dict["nonce"] as? String, SubmitCheckInResult(
+            return (SubmitCheckInResult(
                 ok: dict["ok"] as? Bool ?? false,
                 reason: dict["reason"] as? String,
                 recordId: (dict["record_id"] as? String) ?? ((dict["record"] as? [String: Any])?["id"] as? String),
@@ -801,9 +796,9 @@ actor SupabaseClient {
                 claimedByName: dict["claimed_by_name"] as? String,
                 status: dict["status"] as? String,
                 detail: dict["detail"] as? String
-            ))
+            ), dict["member_name"] as? String)
         } catch {
-            return (nil, SubmitCheckInResult(ok: false, reason: "rpc_error", error: error.userMessage))
+            return (SubmitCheckInResult(ok: false, reason: "rpc_error", error: error.userMessage), nil)
         }
     }
 

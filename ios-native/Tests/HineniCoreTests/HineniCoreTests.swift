@@ -432,15 +432,13 @@ final class HineniCoreTests: XCTestCase {
         )
     }
 
-    func testSignsTheTextTheServerExpects() {
-        XCTAssertEqual(
-            BiometricProof(nonce: "n1", lat: 5.6037, lng: -0.187).message(eventId: "e1", memberId: "m1", fingerprint: "f1"),
-            "hineni-biometric-v1\nn1\ne1\nm1\nf1\n5.6037000\n-0.1870000"
-        )
-    }
-
-    func testSignsTheEnrolmentTextTheServerExpects() {
-        XCTAssertEqual(BiometricProof.enrolmentMessage(nonce: "n1", memberId: "m1", fingerprint: "f1"), "hineni-biometric-v1\nn1\nenrol\nm1\nf1\n\n")
+    func testReadsOnlyWhatTheCameraPageSends() {
+        func body(_ sizes: [Int]) -> String {
+            let templates = sizes.map { "[" + Array(repeating: "0.5", count: $0).joined(separator: ",") + "]" }
+            return "{\"templates\":[\(templates.joined(separator: ","))]}"
+        }
+        XCTAssertEqual(FaceScan(json: body([128, 128, 128]))?.templates.count, 3)
+        for bad in [body([]), body([127]), "nonsense"] { XCTAssertNil(FaceScan(json: bad)) }
     }
 
     func testErrorsNeverNameTheServer() {

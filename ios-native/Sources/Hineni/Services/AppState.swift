@@ -81,7 +81,10 @@ final class AppState: ObservableObject {
 
     func restoreSession() async {
         isRestoringSession = true
-        defer { isRestoringSession = false }
+        defer {
+            if currentUser != nil { BiometricLogin.shared.sessionRestored() }
+            isRestoringSession = false
+        }
 
         if let user = AuthService.shared.currentUser() {
             applyUser(user)
@@ -166,11 +169,12 @@ final class AppState: ObservableObject {
     }
 
     private func clearSessionState() {
+        if currentUser != nil { BiometricLogin.shared.signedOut() }
         currentUser = nil
         availableHats = []
         activeHat = nil
         eventHatKeys = [:]
-        KeychainStore.set(nil, for: KeychainKeys.biometricSetupSkipped)
+        KeychainStore.set(nil, for: KeychainKeys.faceSetupSkipped)
     }
 }
 #endif

@@ -12,11 +12,13 @@ enum SessionRefreshResult: Sendable {
 
 enum AuthServiceError: LocalizedError {
     case message(String)
+    /// The service answered and refused the sign-in details.
+    case rejected(String)
     case notEligible
 
     var errorDescription: String? {
         switch self {
-        case .message(let msg): return msg
+        case .message(let msg), .rejected(let msg): return msg
         case .notEligible: return "This account does not hold a leader or admin role in First Love Church."
         }
     }
@@ -80,7 +82,7 @@ final class AuthService {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard (200..<300).contains(http.statusCode) else {
             let msg = (json["error"] as? String) ?? (json["message"] as? String) ?? "Login failed (\(http.statusCode))"
-            throw AuthServiceError.message(msg)
+            throw [400, 401, 403].contains(http.statusCode) ? AuthServiceError.rejected(msg) : AuthServiceError.message(msg)
         }
 
         let tokensObj = json["tokens"] as? [String: Any]

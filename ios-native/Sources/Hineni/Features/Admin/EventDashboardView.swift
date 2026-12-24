@@ -24,6 +24,7 @@ struct EventDashboardView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showCheckIn = false
+    @State private var showEntrance = false
     @State private var showQRDisplay = false
     @State private var showEditSheet = false
     @State private var showRoleSwitcher = false
@@ -160,6 +161,9 @@ struct EventDashboardView: View {
                     QRDisplayView(initialEventId: eventId)
                 }
             }
+            .navigationDestination(isPresented: $showEntrance) {
+                if let event { EntranceScanView(event: event) }
+            }
             .navigationDestination(isPresented: $showCheckIn) {
                 if let event {
                     CheckInView(event: event) {
@@ -273,6 +277,11 @@ struct EventDashboardView: View {
                     title: "You are checked in",
                     message: "Your attendance has been recorded for this event."
                 )
+            }
+
+            if caps.canManage && scopeFilter == nil && event.effectiveStatus() == .ACTIVE
+                && event.allowed_check_in_methods.contains(.BIOMETRIC) {
+                HineniSecondaryButton(title: "Check People In by Face", systemImage: "person.crop.square") { showEntrance = true }
             }
 
             liveStatsSection(event)

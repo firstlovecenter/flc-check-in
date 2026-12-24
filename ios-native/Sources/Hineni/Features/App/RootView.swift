@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var networkMonitor: NetworkMonitor
+    @ObservedObject private var login = BiometricLogin.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -12,11 +13,11 @@ struct RootView: View {
                     OfflineBannerView()
                 }
                 Group {
-                    if appState.isRestoringSession {
+                    if appState.isRestoringSession || login.isLockedAtLaunch {
                         SplashView()
                     } else if appState.currentUser != nil {
                         MainTabView()
-                            .offersBiometricSetup()
+                            .offersFaceSetup()
                     } else {
                         LoginView()
                     }
@@ -31,6 +32,7 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: appState.toast)
+        .biometricLogin(signIn: { try await appState.signIn(email: $0, password: $1) }, signOut: { appState.signOut() })
         .task {
             await appState.restoreSession()
         }

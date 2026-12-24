@@ -112,6 +112,8 @@ struct LoginView: View {
                             ) {
                                 Task { await submit() }
                             }
+
+                            BiometricLoginButton { errorMessage = $0 }
                         }
                     }
 
@@ -164,6 +166,7 @@ struct LoginView: View {
         defer { isSubmitting = false }
         do {
             try await appState.signIn(email: email, password: password)
+            BiometricLogin.shared.signedIn(email: email, password: password)
             signInSuccess = true
             Haptics.success()
         } catch {

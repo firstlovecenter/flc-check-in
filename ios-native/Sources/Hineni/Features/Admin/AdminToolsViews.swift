@@ -389,6 +389,7 @@ struct MemberSearchView: View {
 
 struct MemberDetailView: View {
     let member: MemberProfileRow
+    @EnvironmentObject private var appState: AppState
     @State private var stats: AttendanceStats?
 
     var body: some View {
@@ -420,10 +421,53 @@ struct MemberDetailView: View {
                     }
                 }
             }
+            if appState.currentUser?.isAdmin == true || appState.currentUser?.isSuperAdmin == true {
+                ClearFaceSection(memberId: member.id)
+            }
         }
         .navigationTitle(member.fullName)
         .task {
             stats = try? await SupabaseClient.shared.getAttendanceStats(graphMemberId: member.id)
+        }
+    }
+}
+
+/// Lets an admin clear a saved face so the member can set it up again. Leaders can't clear their own.
+private struct ClearFaceSection: View {
+    let memberId: String
+    @State private var isConfirming = false
+    @State private var isWorking = false
+    @State private var isDone = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            Button("Clear Saved Face", role: .destructive) { isConfirming = true }
+                .disabled(isWorking || isDone)
+                .confirmationDialog("Clear this member's saved face?", isPresented: $isConfirming, titleVisibility: .visible) {
+                    Button("Clear Saved Face", role: .destructive) { Task { await clear() } }
+                }
+            if isDone {
+                Text("Done. This member has no saved face now.").font(.caption).foregroundStyle(HineniTheme.present)
+            }
+            if let problem {
+                Text(problem).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Face check-in")
+        } footer: {
+            Text("The member can then set up their face again.")
+        }
+    }
+
+    private func clear() async {
+        isWorking = true
+        problem = nil
+        let result = await SupabaseClient.shared.clearFace(memberId: memberId)
+        isWorking = false
+        isDone = result.ok
+        if !result.ok {
+            problem = FaceScan.message(for: result.reason) ?? "The saved face could not be cleared. Check your connection and try again."
         }
     }
 }
