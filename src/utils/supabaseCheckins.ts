@@ -1504,42 +1504,43 @@ export async function submitCheckIn(input) {
   return data
 }
 
-/** One-time code that the phone signs after a fingerprint or face match. */
-export async function requestBiometricChallenge(eventId: string | null, fingerprint: string): Promise<any> {
-  const params = { p_event_id: eventId, p_fingerprint: fingerprint }
-  let { data, error } = await supabase.rpc('biometric_challenge', params)
+// ---- Face check-in. The device sends 128 numbers per scan; the server stores and compares them. ----
+
+async function faceRpc(name: string, params: Record<string, unknown> = {}): Promise<any> {
+  let { data, error } = await supabase.rpc(name as any, params as any) as { data: any; error: any }
   if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
-    ;({ data, error } = await supabase.rpc('biometric_challenge', params))
+    ;({ data, error } = await supabase.rpc(name as any, params as any) as { data: any; error: any })
   }
-  if (error) return { ok: false, reason: 'rpc_error', error: error.message }
-  return data
+  return error ? { ok: false, reason: 'rpc_error', error: error.message } : data
 }
 
-export type BiometricStatus = { registered: boolean; other_phone: boolean; other_member: boolean }
-
-/** Whether this phone is set up for biometric check-in. Null when the server can't say. */
-export async function getBiometricStatus(fingerprint: string): Promise<BiometricStatus | null> {
-  const read = () => supabase.rpc('biometric_status', { p_fingerprint: fingerprint })
-  let { data, error } = await read()
-  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) ({ data, error } = await read())
-  return !error && data?.ok ? data : null
+/** Null when the server can't say. */
+export async function isFaceSetUp(): Promise<boolean | null> {
+  const result = await faceRpc('face_status')
+  return result?.ok ? result.registered : null
 }
 
-/** Sends a signed fingerprint/face check-in, or a phone setup (action "enrol"). The biometric-checkin function
- *  verifies the signature, then applies the same rules as submit_checkin.
- *  Resending is safe: a check-in that already landed comes back as recorded. */
-export async function submitBiometricCheckIn(body: Record<string, string | null>): Promise<any> {
-  const send = () => supabase.functions.invoke('biometric-checkin', { body })
-  let { data, error } = await send()
-  for (const maxWaitMs of [1000, 3000]) {
-    if (!error) break
-    await new Promise((r) => setTimeout(r, maxWaitMs * (0.4 + Math.random() * 0.6)))
-    ;({ data, error } = await send())
-  }
-  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) ({ data, error } = await send())
-  if (error) return { ok: false, reason: 'rpc_error', error: error.message }
-  return data
-}
+/** Only call after the person has agreed to their face being stored. */
+export const enrolFace = (templates: number[][]) => faceRpc('face_enrol', { p_templates: templates, p_consent: true })
+
+/** The signed-in person's own face, or another member's when a superadmin resets it. */
+export const deleteFace = (memberId: string | null = null) => faceRpc('face_delete', { p_member_id: memberId })
+
+export const faceCheckIn = ({ eventId, member, template, lat, lng, fingerprint }: {
+  eventId: string
+  member: { id: string; name?: string | null; role?: string | null; unitName?: string | null }
+  template: number[]
+  lat: number
+  lng: number
+  fingerprint: string
+}) => faceRpc('face_checkin', {
+  p_event_id: eventId, p_member_id: member.id, p_member_name: member.name ?? null, p_member_role: member.role ?? null,
+  p_member_unit: member.unitName ?? null, p_template: template, p_lat: lat, p_lng: lng, p_fingerprint: fingerprint,
+})
+
+/** For a manager's tablet at the entrance: finds whose face this is on the event's roster. */
+export const entranceFaceCheckIn = (eventId: string, template: number[], position: { lat: number; lng: number }, fingerprint: string) =>
+  faceRpc('face_kiosk_checkin', { p_event_id: eventId, p_template: template, p_lat: position.lat, p_lng: position.lng, p_fingerprint: fingerprint })
 
 /** Admin-driven manual check-in. The submit_manual_checkin RPC (migration 048)
  *  enforces the admin's scope, the geofence and the roster, and takes the

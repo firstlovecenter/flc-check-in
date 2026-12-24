@@ -376,24 +376,12 @@
       "wrongPin": "Wrong PIN. {{count}} attempts left.",
       "deviceAlreadyUsed": "This device has already been used by another leader for this event.",
       "notStarted": "Check-in hasn't opened yet.",
-      "wrongPinRetry": "Wrong PIN. Enter the code on the venue screen now.",
-      "biometricExpired": "That took too long to confirm. Please try again.",
-      "biometricFailed": "Your fingerprint or face could not be verified. Please try again.",
-      "biometricOtherMember": "This phone is registered to another member for biometric check-in. Use your own phone or another method."
+      "wrongPinRetry": "Wrong PIN. Enter the code on the venue screen now."
     },
     "recordingCheckIn": "Recording your check-in",
     "rotatingPin": {
       "label": "PIN",
       "rotatesIn": "· rotates in {{seconds}}s"
-    },
-    "biometric": {
-      "hint": "Confirm it's you with the fingerprint or face set up on this phone. It never leaves your phone.",
-      "submit": "Check in with fingerprint or face",
-      "promptTitle": "Confirm it's you",
-      "appOnly": "Fingerprint and face check-in works in the FLC One and Hineni apps, not in a browser. Use another method here, or open the app.",
-      "notSetUp": "This phone has no secure fingerprint or face unlock set up. Add one in your phone settings, or use another method.",
-      "unavailable": "This phone can't confirm fingerprints or faces securely enough. Use another method.",
-      "needsInternet": "Fingerprint and face check-in needs an internet connection."
     }
   },
   "empty": {
@@ -868,7 +856,7 @@
       "starts": "Starts",
       "venue": "Venue / Location name",
       "pinRotates": "The PIN is created automatically and changes every 15 seconds. It shows on the venue screen.",
-      "biometricHint": "Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do."
+      "biometricHint": "People check in with their face, on their own phone or on a manager's tablet at the entrance. Allow another method too: face setup is optional."
     },
     "scope": {
       "churchScopes": "Church scopes",
@@ -1270,21 +1258,63 @@
     "sessionExpired": "Your session expired. Please sign in again.",
     "networkStruggling": "The network is struggling right now. Please try again."
   },
-  "biometricSetup": {
-    "appOnly": "Available in the Hineni app on your phone, not in a browser",
-    "phoneNotReady": "Set up a fingerprint or face unlock in this phone's settings first",
-    "checking": "Checking…",
-    "retry": "Couldn't check this phone. Tap to try again",
-    "title": "Set up biometric check-in",
-    "body": "Check in with the fingerprint or face already set up on this phone, at events that allow it. It never leaves your phone.",
-    "setUp": "Set up",
-    "notNow": "Not now",
-    "row": "Biometric check-in",
-    "ready": "Set up on this phone",
-    "offer": "Check in with your fingerprint or face",
-    "otherMember": "This phone is already set up for another member.",
-    "replaces": "This will replace the phone you set up before.",
-    "firstUse": "Biometric check-in isn't set up on this phone yet. Checking in now also sets it up.",
-    "failed": "Biometric check-in could not be set up. Check your connection and try again."
+  "face": {
+    "scan": {
+      "loading": "Getting the camera ready…",
+      "look": "Look straight at the camera",
+      "one_person": "Only one person at a time, please",
+      "closer": "Move a little closer",
+      "light": "It’s too dark. Face a light",
+      "hold": "Hold still…",
+      "left": "Slowly turn your head to your left",
+      "right": "Slowly turn your head to your right",
+      "photo": "Please use your own face, not a photo or screen",
+      "checking": "Checking…",
+      "cameraBlocked": "The camera is blocked. Allow it in your settings, then try again",
+      "cameraMissing": "The camera isn’t available. Close other apps using it, then try again",
+      "loadFailed": "Face scanning couldn’t start. Check your connection and try again",
+      "retry": "Try again"
+    },
+    "needsInternet": "Face check-in needs an internet connection.",
+    "setup": {
+      "row": "Face check-in",
+      "title": "Set up face check-in",
+      "offer": "Check in to events with your face",
+      "ready": "Your face is set up. Tap to delete it",
+      "checking": "Checking…",
+      "retry": "Couldn't check your setup. Tap to try again",
+      "body": "The camera scans your face and saves measurements of it, not a photo, to your church profile. They're used only to check you in to events.",
+      "consent": "This is optional, and you can delete it here at any time. If you're under 18, ask a parent or guardian first.",
+      "agree": "I agree, scan my face",
+      "notNow": "Not now",
+      "failed": "Your face could not be saved. Check your connection and try again.",
+      "deleteTitle": "Delete your saved face?",
+      "deleteBody": "You won't be able to check in with your face until you set it up again.",
+      "delete": "Delete my face",
+      "deleteFailed": "The saved face could not be deleted. Check your connection and try again."
+    },
+    "entrance": {
+      "open": "Check people in by face",
+      "title": "Face check-in",
+      "hint": "Leave this screen open at the entrance. Each person looks at the camera, then turns their head when asked.",
+      "welcome": "Welcome, {{name}}",
+      "already": "{{name}} is already checked in",
+      "noMatch": "Not recognised. Try again, or use another way to check in"
+    },
+    "reset": {
+      "body": "Deletes the face saved for this member so they can set it up again.",
+      "action": "Reset saved face",
+      "confirm": "Delete this member's saved face?",
+      "done": "Done. This member has no saved face now."
+    },
+    "reasons": {
+      "unclear": "The scan was not clear enough. Try again in better light.",
+      "noMatch": "This does not match your saved face. Try again in better light, or use another method.",
+      "notSetUp": "Your face is not set up yet. Open Profile Setup in your profile.",
+      "alreadySet": "Your face is already set up. Delete it first to scan again.",
+      "locked": "Too many tries. Wait 5 minutes or use another method.",
+      "tabletAway": "This device is outside the meeting area.",
+      "notManager": "Only someone who manages this event can check others in."
+    }
   }
 }

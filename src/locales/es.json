@@ -367,24 +367,12 @@
       "wrongPin": "PIN incorrecto. {{count}} intentos restantes.",
       "deviceAlreadyUsed": "Este dispositivo ya fue usado por otro líder para este evento.",
       "notStarted": "El check-in aún no ha abierto.",
-      "wrongPinRetry": "PIN incorrecto. Escribe el código que aparece ahora en la pantalla del lugar.",
-      "biometricExpired": "La confirmación tardó demasiado. Inténtalo de nuevo.",
-      "biometricFailed": "No se pudo verificar tu huella o rostro. Inténtalo de nuevo.",
-      "biometricOtherMember": "Este teléfono está registrado a nombre de otro miembro para el registro biométrico. Usa tu propio teléfono u otro método."
+      "wrongPinRetry": "PIN incorrecto. Escribe el código que aparece ahora en la pantalla del lugar."
     },
     "recordingCheckIn": "Registrando tu check-in",
     "rotatingPin": {
       "label": "PIN",
       "rotatesIn": "· rota en {{seconds}}s"
-    },
-    "biometric": {
-      "hint": "Confirma que eres tú con la huella o el rostro registrados en este teléfono. Nunca salen de tu teléfono.",
-      "submit": "Registrarse con huella o rostro",
-      "promptTitle": "Confirma que eres tú",
-      "appOnly": "El registro con huella o rostro funciona en las aplicaciones FLC One y Hineni, no en el navegador. Usa otro método aquí o abre la aplicación.",
-      "notSetUp": "Este teléfono no tiene configurada una huella o un rostro seguros. Añádelos en los ajustes del teléfono o usa otro método.",
-      "unavailable": "Este teléfono no puede confirmar huellas o rostros con suficiente seguridad. Usa otro método.",
-      "needsInternet": "El registro con huella o rostro necesita conexión a internet."
     }
   },
   "empty": {
@@ -859,7 +847,7 @@
       "starts": "Inicio",
       "venue": "Lugar / nombre del sitio",
       "pinRotates": "El PIN se crea automáticamente y cambia cada 15 segundos. Aparece en la pantalla del lugar.",
-      "biometricHint": "La biometría usa Face ID o la huella en el teléfono de cada persona, además de su ubicación. No demuestra que hayan visto la pantalla del lugar, como sí hacen el QR y el PIN."
+      "biometricHint": "Las personas se registran con su cara, en su teléfono o en la tableta de un administrador en la entrada. Permite también otro método: configurar la cara es opcional."
     },
     "scope": {
       "churchScopes": "Alcances de iglesia",
@@ -1261,21 +1249,63 @@
     "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión.",
     "networkStruggling": "La red está fallando. Inténtalo de nuevo."
   },
-  "biometricSetup": {
-    "appOnly": "Disponible en la aplicación Hineni de tu teléfono, no en el navegador",
-    "phoneNotReady": "Primero configura la huella o el rostro en los ajustes de este teléfono",
-    "checking": "Comprobando…",
-    "retry": "No se pudo comprobar este teléfono. Toca para reintentar",
-    "title": "Configurar el registro biométrico",
-    "body": "Regístrate con la huella o el rostro ya configurados en este teléfono, en los eventos que lo permitan. Nunca salen de tu teléfono.",
-    "setUp": "Configurar",
-    "notNow": "Ahora no",
-    "row": "Registro biométrico",
-    "ready": "Configurado en este teléfono",
-    "offer": "Regístrate con tu huella o rostro",
-    "otherMember": "Este teléfono ya está configurado para otro miembro.",
-    "replaces": "Esto reemplazará el teléfono que configuraste antes.",
-    "firstUse": "El registro biométrico aún no está configurado en este teléfono. Al registrarte ahora también quedará configurado.",
-    "failed": "No se pudo configurar el registro biométrico. Revisa tu conexión e inténtalo de nuevo."
+  "face": {
+    "scan": {
+      "loading": "Preparando la cámara…",
+      "look": "Mira de frente a la cámara",
+      "one_person": "De uno en uno, por favor",
+      "closer": "Acércate un poco más",
+      "light": "Está muy oscuro. Ponte de cara a una luz",
+      "hold": "No te muevas…",
+      "left": "Gira la cabeza despacio hacia tu izquierda",
+      "right": "Gira la cabeza despacio hacia tu derecha",
+      "photo": "Usa tu propia cara, no una foto ni una pantalla",
+      "checking": "Comprobando…",
+      "cameraBlocked": "La cámara está bloqueada. Permítela en los ajustes e inténtalo de nuevo",
+      "cameraMissing": "La cámara no está disponible. Cierra otras apps que la usen e inténtalo de nuevo",
+      "loadFailed": "No se pudo iniciar el escaneo facial. Revisa tu conexión e inténtalo de nuevo",
+      "retry": "Intentar de nuevo"
+    },
+    "needsInternet": "El registro facial necesita conexión a internet.",
+    "setup": {
+      "row": "Registro facial",
+      "title": "Configurar el registro facial",
+      "offer": "Regístrate en los eventos con tu cara",
+      "ready": "Tu cara está configurada. Toca para eliminarla",
+      "checking": "Comprobando…",
+      "retry": "No se pudo comprobar. Toca para intentarlo de nuevo",
+      "body": "La cámara escanea tu cara y guarda sus medidas, no una foto, en tu perfil de la iglesia. Solo se usan para registrarte en los eventos.",
+      "consent": "Es opcional y puedes eliminarlo aquí cuando quieras. Si tienes menos de 18 años, pregunta antes a tu madre, padre o tutor.",
+      "agree": "Acepto, escanear mi cara",
+      "notNow": "Ahora no",
+      "failed": "No se pudo guardar tu cara. Revisa tu conexión e inténtalo de nuevo.",
+      "deleteTitle": "¿Eliminar tu cara guardada?",
+      "deleteBody": "No podrás registrarte con tu cara hasta que la configures de nuevo.",
+      "delete": "Eliminar mi cara",
+      "deleteFailed": "No se pudo eliminar la cara guardada. Revisa tu conexión e inténtalo de nuevo."
+    },
+    "entrance": {
+      "open": "Registrar personas por su cara",
+      "title": "Registro facial",
+      "hint": "Deja esta pantalla abierta en la entrada. Cada persona mira a la cámara y gira la cabeza cuando se le pide.",
+      "welcome": "Te damos la bienvenida, {{name}}",
+      "already": "{{name}} ya está en la lista",
+      "noMatch": "No te reconocemos. Inténtalo de nuevo o usa otra forma de registrarte"
+    },
+    "reset": {
+      "body": "Elimina la cara guardada de este miembro para que pueda configurarla de nuevo.",
+      "action": "Restablecer cara guardada",
+      "confirm": "¿Eliminar la cara guardada de este miembro?",
+      "done": "Listo. Este miembro ya no tiene una cara guardada."
+    },
+    "reasons": {
+      "unclear": "El escaneo no fue claro. Inténtalo de nuevo con mejor luz.",
+      "noMatch": "No coincide con tu cara guardada. Inténtalo con mejor luz o usa otro método.",
+      "notSetUp": "Tu cara aún no está configurada. Abre la configuración en tu perfil.",
+      "alreadySet": "Tu cara ya está configurada. Elimínala antes de escanear de nuevo.",
+      "locked": "Demasiados intentos. Espera 5 minutos o usa otro método.",
+      "tabletAway": "Este dispositivo está fuera del área de la reunión.",
+      "notManager": "Solo quien administra este evento puede registrar a otras personas."
+    }
   }
 }

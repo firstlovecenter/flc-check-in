@@ -402,6 +402,11 @@ export default function EventDashboard({ eventId, capsOverride = null, eventHat 
             {t('events.checkInNow')}
           </MagneticButton>
         )}
+        {viewerCaps.canManage && !scopeChurchName && event.status === 'ACTIVE' && event.allowed_check_in_methods?.includes('BIOMETRIC') && (
+          <Link to={`/events/${event.id}/entrance`} className='btn-pill btn-secondary min-h-12 w-full text-center text-sm font-semibold no-underline'>
+            {t('face.entrance.open')}
+          </Link>
+        )}
         {viewerCaps.canCheckIn && isCheckedIn && (
           <Alert variant='success' className='text-center font-semibold'>
             {t('events.checkedInBanner')}

@@ -777,7 +777,7 @@ export function logout() {
   localStorage.removeItem('superAdminOverride');
   localStorage.removeItem('superViewerOverride');
   localStorage.removeItem('churchContext');
-  localStorage.removeItem('flc:biometricSetupSkipped'); // BIOMETRIC_SETUP_SKIPPED_KEY
+  localStorage.removeItem('flc:faceSetupSkipped'); // FACE_SETUP_SKIPPED_KEY
   clearPersistedGraphMemberRoles();
   // Minted Supabase token (MINTED_TOKEN_STORAGE_KEY in supabaseTokenExchange.ts).
   localStorage.removeItem('flc:sbAccessToken');

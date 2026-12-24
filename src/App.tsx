@@ -18,6 +18,7 @@ const QRDisplayScreen        = lazy(() => import('./screens/QRDisplayScreen'))
 const CheckInFormScreen      = lazy(() => import('./screens/CheckInFormScreen'))
 const EventDashboardScreen   = lazy(() => import('./screens/admin/EventDashboardScreen'))
 const EventEditScreen        = lazy(() => import('./screens/admin/EventEditScreen'))
+const EntranceScanScreen        = lazy(() => import('./screens/admin/EntranceScanScreen'))
 const EventMembersScreen     = lazy(() => import('./screens/admin/EventMembersScreen'))
 const AdminHubScreen         = lazy(() => import('./screens/admin/AdminHubScreen'))
 const ScopeBreakdownScreen   = lazy(() => import('./screens/admin/ScopeBreakdownScreen'))
@@ -78,6 +79,7 @@ export default function App() {
         {/* Universal event views — dashboard + report adapt to the viewer */}
         <Route path='/events/:eventId' element={<RequireAuth><EventDashboardScreen /></RequireAuth>} />
         <Route path='/events/:eventId/edit' element={<RequireAuth><EventEditScreen /></RequireAuth>} />
+        <Route path='/events/:eventId/entrance' element={<RequireAuth><EntranceScanScreen /></RequireAuth>} />
         <Route path='/events/:eventId/members' element={<RequireAuth><EventMembersScreen /></RequireAuth>} />
         {/* Legacy /report URL → all-members list */}
         <Route path='/events/:eventId/report' element={<RedirectToMembersStatus status='all' />} />

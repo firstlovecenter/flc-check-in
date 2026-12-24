@@ -36,3 +36,4 @@ scripts
 .tmp-flc-*.json
 .tmp-flc-token.txt
 .claude/settings.local.json
+dist-face

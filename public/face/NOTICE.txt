@@ -1,0 +1,10 @@
+Face models used on the device. No photo leaves it.
+
+detect.onnx       YuNet (face_detection_yunet_2026may), OpenCV Zoo. MIT License.
+describe.onnx     SFace (face_recognition_sface_2021dec), OpenCV Zoo. Apache License 2.0.
+                  Changed: weights stored as 16-bit, and marked as constants.
+photo-check.onnx  MiniFASNetV2 (2.7_80x80), minivision-ai/Silent-Face-Anti-Spoofing. Apache License 2.0.
+                  Changed: converted from PyTorch to ONNX.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+MIT License: https://opensource.org/license/mit
