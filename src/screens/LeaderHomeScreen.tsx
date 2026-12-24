@@ -25,7 +25,7 @@ import {
   listAllEvents, getMemberProfile, upsertMemberProfile,
   getEvent,
 } from '../utils/supabaseCheckins'
-import { supabase } from '../utils/supabase'
+
 import { useRefreshSignal } from '../hooks/useRefreshSignal'
 import { getUserChurchRefs } from '../utils/userScope'
 import { useChurchFocus } from '../contexts/ChurchFocusContext'
@@ -315,25 +315,19 @@ export default function LeaderHomeScreen() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  // Live Realtime updates when events are created, paused, or ended.
+  // Pick up new, paused and ended events. A slow poll, not a Realtime socket:
+  // every member at a service has this screen open, and thousands of sockets
+  // would reach the connection limit for news that arrives a few times a day.
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const channel = supabase
-      .channel('home:events')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'checkin_events' },
-        () => {
-          clearTimeout(timer)
-          timer = setTimeout(() => { setRefreshKey((k) => k + 1) }, 1000)
-        },
-      )
-      .subscribe()
-
-    return () => {
-      clearTimeout(timer)
-      void supabase.removeChannel(channel)
+    let timer: ReturnType<typeof setTimeout>
+    const schedule = () => {
+      timer = setTimeout(() => {
+        if (document.visibilityState === 'visible') setRefreshKey((k) => k + 1)
+        schedule()
+      }, 120_000 + Math.random() * 60_000)
     }
+    schedule()
+    return () => clearTimeout(timer)
   }, [])
 
   useEffect(() => {

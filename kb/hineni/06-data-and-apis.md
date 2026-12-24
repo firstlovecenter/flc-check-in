@@ -8,7 +8,7 @@ Primary persistence for events and attendance.
 |------|-------------------|
 | Events | `checkin_events` — status, scope, geofence, secrets, `is_public` |
 | Records | `checkin_records` — a row = Present, no row = Absent; `checked_in_at` + method. (Checkout/late columns are legacy — unread.) |
-| Profiles | `member_profiles` — face descriptor, hierarchy columns |
+| Profiles | `member_profiles` — hierarchy columns |
 | Groups | `special_groups`, members junction |
 | Audit | `checkin_audit_log` (append-only) |
 
@@ -26,7 +26,7 @@ re-probes scopes and upserts `member_profiles` + `churchContext` via `graphProfi
 
 **Same member graph as the FL Admin Portal** — church hierarchy, `leads*` / `isAdminFor*` edges,
 and role-related fields. Hineni does not maintain a parallel directory; it queries the portal’s
-GraphQL schema (proxied) for scopes, eligibility, and biometrics sync.
+GraphQL schema (proxied) for scopes, and eligibility.
 
 - Queries in `membersApi.queries.ts`
 - Proxied at `/flc-graphql` (Vite / Vercel) — never call Lambda URL directly from browser

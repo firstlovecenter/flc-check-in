@@ -17,6 +17,15 @@ interface Props {
   onSuccess?: (record: CheckinRecordRow) => void
 }
 
+const MANUAL_REASON_KEYS: Record<string, string> = {
+  admin_outside_fence: 'checkin.manual.outsideVenueAdmin',
+  already_checked_in:  'checkin.manual.alreadyCheckedIn',
+  event_not_found:     'checkin.eventNotFound',
+  forbidden:           'checkin.manual.forbidden',
+  identity_required:   'checkin.manual.identityRequired',
+  not_eligible:        'checkin.manual.notEligible',
+}
+
 export default function ManualCheckInModal({ event, member, onClose, onSuccess }: Props) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
@@ -82,7 +91,7 @@ export default function ManualCheckInModal({ event, member, onClose, onSuccess }
           details: reason.trim() ? { reason: reason.trim() } : undefined,
         }).catch(() => {})
         onSuccess?.(result.record)
-      } else setError(result.reason || t('checkin.manual.failed'))
+      } else setError(t(MANUAL_REASON_KEYS[result.reason] ?? 'checkin.manual.failed'))
     } catch (err: any) {
       setError(err.message)
     } finally {

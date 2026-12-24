@@ -1,6 +1,7 @@
 # Hineni — check-in methods
 
-Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `FACE_ID` | `MANUAL`.
+Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `MANUAL`.
+(`FACE_ID` was removed from the apps; the database still accepts the old value.)
 
 Server validation lives in Supabase RPCs (`submit_checkin`, etc.); client checks are UX only
 except crypto generation.
@@ -15,18 +16,28 @@ except crypto generation.
 
 - HOTP-style 6-digit, 15s window from event `qr_secret_hex`.
 - Rate limit: 5 failures / 10 min → 15 min lockout (server).
-- Admin can reset PIN from dashboard controls.
+- Only callers with an exchanged token are counted, so nobody can lock out someone else.
+- **Unlock PIN entry** on the event page clears lockouts. It does not change the PIN, which rotates by itself.
 
-## Face ID
+## Venue screens
 
-- Enrol: `FaceEnrollSweep` / `FaceCapture` — 5 frames → mean 128-d descriptor in `member_profiles`.
-- Match: distance &lt; 0.55 + blink liveness; `claim_face_match` then `submit_checkin`.
-- Claim TTL 60s, single use. Admin reset via Member Biometrics.
+- A venue screen, an event manager and an on-site attendee get about two minutes of ready-made codes
+  from `get_event_display_codes` (050, applied), never the secret. Client: `useEventDisplayCodes`.
+- Event page → **Venue screen link** makes a link that works without a sign-in until the event ends.
+  Making a new one switches off the old one.
 
 ## Manual (admin)
 
 - `FullReport` defaulted tab — admin on-site, reason required, audit logged.
 - Same geofence rules as leaders.
+- Clients call `submit_manual_checkin` (048, applied), which checks admin scope, geofence and roster
+  on the server. They still fall back to a direct insert without an exchanged token; draft 049 closes that path.
+
+## Caller identity (048 applied; 049 is a draft)
+
+- `identity_required`: no exchanged token reached the server. Clients renew the token and retry once;
+  the web app then keeps the entry queued as **Pending verification** and retries every 15 s.
+- `identity_mismatch`: the member ID is not the signed-in person's. The user is asked to sign in again.
 
 ## Offline and low-connectivity check-in
 

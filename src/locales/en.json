@@ -302,6 +302,10 @@
       "failed": "Check-in failed."
     },
     "manual": {
+      "alreadyCheckedIn": "This person is already checked in.",
+      "forbidden": "You don't have permission to check people in to this event.",
+      "identityRequired": "We couldn't confirm your sign-in. Try again, or log out and sign in again.",
+      "notEligible": "This person is not on the list for this event.",
       "title": "Manual check-in",
       "reasonLabel": "Reason (optional)",
       "reasonPlaceholder": "e.g. Phone not working, arrived late…",
@@ -348,6 +352,8 @@
       "cameraError": "Camera error: {{error}}"
     },
     "reasons": {
+      "identityRequired": "We couldn't confirm your sign-in yet. Keep this page open and we'll try again.",
+      "identityMismatch": "This check-in doesn't match your account. Log out, sign in again and retry.",
       "alreadyCheckedIn": "You are already checked in.",
       "deviceUsedBy": "Device already used by {{name}}.",
       "eventEnded": "This event has ended.",
@@ -368,7 +374,8 @@
       "unsupportedMethod": "This check-in method is not supported.",
       "wrongPin": "Wrong PIN. {{count}} attempts left.",
       "deviceAlreadyUsed": "This device has already been used by another leader for this event.",
-      "notStarted": "Check-in hasn't opened yet."
+      "notStarted": "Check-in hasn't opened yet.",
+      "wrongPinRetry": "Wrong PIN. Enter the code on the venue screen now."
     },
     "recordingCheckIn": "Recording your check-in",
     "rotatingPin": {
@@ -737,26 +744,30 @@
       "resume": "Resume",
       "extend30": "+30 min",
       "extend60": "+60 min",
-      "resetPin": "Reset PIN",
+      "unlockPin": "Unlock PIN entry",
       "end": "End",
       "delete": "🗑 Delete",
-      "newPin": "New PIN:",
+      "pinUnlocked": "PIN entry unlocked. Anyone who was locked out can try again.",
       "dismiss": "Dismiss",
       "endConfirmTitle": "End this event?",
       "endConfirmBody": "All open check-ins will be closed. This cannot be undone.",
       "endConfirmBtn": "End Event",
-      "pinConfirmTitle": "Reset PIN?",
-      "pinConfirmBody": "A new PIN will be generated. The old one stops working immediately.",
-      "pinConfirmBtn": "Generate New PIN",
+      "pinConfirmTitle": "Unlock PIN entry?",
+      "pinConfirmBody": "People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds.",
+      "pinConfirmBtn": "Unlock",
       "deleteConfirmTitle": "Permanently delete this event?",
       "deleteConfirmBody": "This removes the event, every check-in record, and all related data. This cannot be undone.",
       "deleteTypePrompt": "Type DELETE to confirm:",
       "deleteConfirmBtn": "Delete forever",
       "deletePlaceholder": "DELETE",
       "actionFailed": "Action failed",
-      "resetFailed": "Reset failed",
+      "resetFailed": "Couldn't unlock PIN entry",
       "deleteFailed": "Delete failed",
-      "newPinAlert": "New PIN: {{pin}}"
+      "screenLink": "Venue screen link",
+      "screenLinkHint": "Open this link on the screen at the venue. It shows this event's codes without signing in until the event ends. Making a new link turns this one off.",
+      "screenLinkCopy": "Copy link",
+      "screenLinkCopied": "Copied",
+      "screenLinkFailed": "Couldn't make a venue screen link. Try again."
     },
     "history": {
       "title": "Events",
@@ -793,7 +804,12 @@
     "searchAria": "Search active events",
     "searchPlaceholder": "Search events, venue, church...",
     "selectEvent": "Select an event",
-    "usePinBelow": "Use the PIN below to check in."
+    "usePinBelow": "Use the PIN below to check in.",
+    "codes": {
+      "needsLink": "This screen needs a sign-in or a venue screen link. An event admin can make one from the event page.",
+      "notOpen": "Check-in isn't open for this event right now.",
+      "failed": "Couldn't load the codes. Trying again…"
+    }
   },
   "createEvent": {
     "steps": {
@@ -835,10 +851,9 @@
       "endsAt": "Ends at {{time}}",
       "name": "Name",
       "occurrences": "Number of occurrences",
-      "pin": "PIN",
-      "regenerate": "Regenerate",
       "starts": "Starts",
-      "venue": "Venue / Location name"
+      "venue": "Venue / Location name",
+      "pinRotates": "The PIN is created automatically and changes every 15 seconds. It shows on the venue screen."
     },
     "scope": {
       "churchScopes": "Church scopes",
@@ -950,9 +965,6 @@
     "currentStatus": "Current status:",
     "sectionEligible": "Eligible attendees",
     "churchReadOnly": "Church (read-only)",
-    "newPinLabel": "New PIN (optional)",
-    "newPinPlaceholder": "leave blank to keep current",
-    "resetAndShow": "Reset & show",
     "pauseToEdit": "Pause the event to edit.",
     "geofenceReadonly": {
       "circle": "Circle · {{radius}} m",
@@ -972,9 +984,6 @@
     },
     "geofenceCircle": "Circle · {{radius}} m",
     "geofencePolygon": "Polygon · {{count}} vertices",
-    "newPinAlert": "New PIN: {{pin}}",
-    "newPinOptional": "New PIN (optional)",
-    "pinPlaceholder": "leave blank to keep current",
     "sections": {
       "allowedRoles": "Allowed roles",
       "checkInMethods": "Check-in methods",

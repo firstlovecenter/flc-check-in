@@ -274,7 +274,7 @@ actor MemberDirectoryService {
             scope_ids: row.scope_ids,
             is_active: row.is_active
         ))
-        try? await SupabaseClient.shared.upsertMemberProfiles([row])
+        try? await SupabaseClient.shared.syncOwnProfile(row)
     }
 
     nonisolated func memberToProfileUpsert(_ m: GraphMember, overrideId: String? = nil) -> MemberProfileUpsert {

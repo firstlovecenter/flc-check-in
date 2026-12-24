@@ -20,7 +20,8 @@ church model.
 | 02 | [02-auth-and-roles.md](02-auth-and-roles.md) | Login, JWT, who can use the app |
 | 03 | [03-routes-and-screens.md](03-routes-and-screens.md) | Adding routes or screens |
 | 04 | [04-events-and-status.md](04-events-and-status.md) | Events, scopes, dashboard caps |
-| 05 | [05-check-in-methods.md](05-check-in-methods.md) | QR/PIN/Face/manual, anti-fraud |
+| 05 | [05-check-in-methods.md](05-check-in-methods.md) | QR/PIN/manual, anti-fraud |
+| 11 | [11-lockdown-and-capacity.md](11-lockdown-and-capacity.md) | Database permissions, rollout order, large events |
 | 06 | [06-data-and-apis.md](06-data-and-apis.md) | Supabase tables, GraphQL, utils |
 | 07 | [07-design-system.md](07-design-system.md) | UI, tokens, components |
 | 08 | [08-test-accounts.md](08-test-accounts.md) | Manual & E2E test logins |

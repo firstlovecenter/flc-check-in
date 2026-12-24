@@ -5,7 +5,7 @@
 | System | Role |
 |--------|------|
 | **FL member graph** (GraphQL / Neo4j) | Source of truth for who someone is, `leads*` / `isAdminFor*` edges, and church hierarchy |
-| **Supabase `member_profiles`** | Fast cache for Hineni: event visibility filters, dashboard joins, biometrics, offline-tolerant home screen |
+| **Supabase `member_profiles`** | Fast cache for Hineni: event visibility filters, dashboard joins, offline-tolerant home screen |
 
 Event **scopes** (which church an event belongs to) are chosen at create time from the graph (or superadmin church search). Event **eligibility** uses `event_scope_members` snapshots plus `allowed_roles`, often hydrated from the graph once then stored in Supabase.
 

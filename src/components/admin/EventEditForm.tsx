@@ -9,9 +9,8 @@ import RefreshEligibleList from './RefreshEligibleList'
 import { Alert } from '../ui/alert'
 import { ProgressMorphButton } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
-import { getEvent, updateEvent, resetPin } from '../../utils/supabaseCheckins'
+import { getEvent, updateEvent } from '../../utils/supabaseCheckins'
 import { allowedRolesForScope } from '../../utils/membersApi'
-import { generatePin } from '../../utils/checkinsCrypto'
 import type { CheckinEventRow, GeofenceInput } from '../../types/app'
 
 const ALL_METHODS = ['QR', 'PIN', 'MANUAL']
@@ -43,7 +42,6 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
   const [methods, setMethods]                 = useState<string[]>([])
   const [roles, setRoles]                     = useState<string[]>([])
   const [geofence, setGeofence]               = useState<GeofenceInput | null>(null)
-  const [pin, setPin]                         = useState('')
 
   const durationMin = durationPreset === 'custom' ? Math.max(1, Number(customMinutes) || 60) : Number(durationPreset)
   const endsAt = useMemo(() => {
@@ -66,7 +64,6 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
         applyDurationFromEvent(evt.starts_at, evt.ends_at, setDurationPreset, setCustomMinutes)
         setMethods(evt.allowed_check_in_methods || [])
         setRoles(evt.allowed_roles || [])
-        setPin('') // PIN never returns from server; admin types a new one if rotating
         setGeofence(
           evt.geofence_type === 'circle'
             ? { type: 'circle', centerLat: evt.geofence_center_lat, centerLng: evt.geofence_center_lng, radiusM: evt.geofence_radius_m }
@@ -131,27 +128,12 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
     try {
       const updated = await updateEvent(eventId, patch)
       setEvent(updated)
-      // Optional PIN rotate if the admin filled it in
-      if (pin && pin.length === 6) {
-        await resetPin(eventId, pin)
-        setPin('')
-      }
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     } catch (err: any) {
       setError(err.message || t('editEvent.errors.saveFailed'))
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function handleResetPin() {
-    const newPin = generatePin()
-    try {
-      await resetPin(eventId, newPin)
-      alert(t('editEvent.newPinAlert', { pin: newPin }))
-    } catch (err: any) {
-      alert(err.message || t('editEvent.errors.resetFailed'))
     }
   }
 
@@ -246,16 +228,7 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
           ))}
         </div>
         {methods.includes('PIN') && (
-          <div className='mt-3 flex items-center gap-3'>
-            <label className='text-xs text-muted-foreground'>{t('editEvent.newPinOptional')}</label>
-            <input type='text' inputMode='numeric' maxLength={6} value={pin}
-              placeholder={t('editEvent.pinPlaceholder')}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className='input-field font-mono tracking-widest' />
-            <button type='button' onClick={handleResetPin} className='btn-pill btn-secondary px-3 py-1 text-xs'>
-              {t('editEvent.resetAndShow')}
-            </button>
-          </div>
+          <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.pinRotates')}</p>
         )}
       </Section>
 

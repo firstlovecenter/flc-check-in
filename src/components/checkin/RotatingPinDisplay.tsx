@@ -1,20 +1,20 @@
 import { useTranslation } from 'react-i18next'
 import Spinner from '../Spinner'
-import { useRotatingPin } from '../../hooks/useRotatingPin'
-import { useEventDisplaySecret } from '../../hooks/useEventDisplaySecret'
+import { useEventDisplayCodes } from '../../hooks/useEventDisplayCodes'
 import type { CheckinEventRow } from '../../types/app'
 
 // Shows the event's current rotating PIN on the check-in page so a member who
 // is already at the venue can read it directly instead of hunting for the
-// projected QR/PIN display. This only renders inside the GeofenceGuard (the
-// member is confirmed on-site), and the same PIN is shown publicly on the
-// /events display, so it exposes nothing new.
-export default function RotatingPinDisplay({ event }: { event: CheckinEventRow }) {
+// projected QR/PIN display. The server checks the position and the roster
+// before giving a member the PIN.
+export default function RotatingPinDisplay(
+  { event, position }: { event: CheckinEventRow; position: { lat: number; lng: number } },
+) {
   const { t } = useTranslation()
-  // The secret is no longer carried on the event row (see migration 038) —
-  // request it for this screen, which legitimately displays a code.
-  const secretHex = useEventDisplaySecret(event.id)
-  const { pin, secsLeft } = useRotatingPin({ id: event.id, qr_secret_hex: secretHex })
+  const { pin, secsLeft, reason } = useEventDisplayCodes(event.id, { lat: position.lat, lng: position.lng })
+
+  // The PIN can still be read off the venue screen, so just step aside.
+  if (reason) return null
 
   return (
     <div className='rounded-xl border border-border bg-secondary p-4 text-center'>

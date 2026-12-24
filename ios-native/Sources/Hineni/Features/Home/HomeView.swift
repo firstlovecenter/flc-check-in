@@ -144,20 +144,14 @@ struct HomeView: View {
             }
             .task {
                 locationService.startUpdating()
-                let realtimeTask = SupabaseRealtimeClient.subscribe(
-                    topicSuffix: "home:events",
-                    postgresChanges: [
-                        ["event": "*", "schema": "public", "table": "checkin_events"],
-                    ],
-                    debounceMs: 1200
-                ) {
-                    Task { await refreshEventsSilently() }
-                }
-                defer { realtimeTask.cancel() }
-
                 await loadEvents()
+                // A slow poll, not a Realtime socket: every member at a service has
+                // this screen open, and thousands of sockets would reach the
+                // connection limit for news that arrives a few times a day.
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    try? await Task.sleep(nanoseconds: UInt64.random(in: 120...180) * 1_000_000_000)
+                    guard !Task.isCancelled else { break }
+                    await refreshEventsSilently()
                 }
             }
             .onChange(of: appState.activeHat?.key) { _ in

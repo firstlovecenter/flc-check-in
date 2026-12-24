@@ -13,9 +13,7 @@ import { Alert } from '../components/ui/alert'
 import { PaginationControls, useClientPagination } from '../components/PaginationControls'
 import { listActiveEvents, listActiveSpecialGroupEventsForUser } from '../utils/supabaseCheckins'
 import Spinner from '../components/Spinner'
-import { generateQrToken, currentBucket } from '../utils/checkinsCrypto'
-import { useRotatingPin } from '../hooks/useRotatingPin'
-import { useEventDisplaySecret } from '../hooks/useEventDisplaySecret'
+import { useEventDisplayCodes } from '../hooks/useEventDisplayCodes'
 import { formatDistanceToNowStrict } from 'date-fns'
 import type { CheckinEventRow } from '../types/app'
 import { getCurrentUser } from '../utils/auth'
@@ -31,16 +29,22 @@ function isSignedIn() {
   return !!localStorage.getItem('accessToken')
 }
 
-const REFRESH_INTERVAL_MS = 30_000
+/** `/events?event=<id>#token=<token>`, made by an event admin for a venue screen. */
+function readDisplayLink(): { eventId: string; token: string } | null {
+  const eventId = new URLSearchParams(window.location.search).get('event')
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token')
+  return eventId && token ? { eventId, token } : null
+}
 
 export default function QRDisplayScreen() {
   const { t } = useTranslation()
   const [state, setState] = useState<QRState>({ status: 'loading' })
   const [selected, setSelected] = useState<CheckinEventRow | null>(null)
   const [search, setSearch] = useState('')
-  const [tick, setTick] = useState(0)
+  const [link] = useState(readDisplayLink)
 
   useEffect(() => {
+    if (link) return
     let cancelled = false
     ;(async () => {
       try {
@@ -68,25 +72,7 @@ export default function QRDisplayScreen() {
       }
     })()
     return () => { cancelled = true }
-  }, [])
-
-  useEffect(() => {
-    let id: ReturnType<typeof setInterval> | undefined
-    const syncTimer = () => {
-      if (id) clearInterval(id)
-      id = undefined
-      if (document.visibilityState === 'visible') {
-        setTick((t) => t + 1)
-        id = setInterval(() => setTick((t) => t + 1), REFRESH_INTERVAL_MS)
-      }
-    }
-    syncTimer()
-    document.addEventListener('visibilitychange', syncTimer)
-    return () => {
-      if (id) clearInterval(id)
-      document.removeEventListener('visibilitychange', syncTimer)
-    }
-  }, [])
+  }, [link])
 
   const signedIn = isSignedIn()
   const { preference, resolved, toggle: toggleTheme } = useTheme()
@@ -134,6 +120,17 @@ export default function QRDisplayScreen() {
     </header>
   )
 
+  if (link) {
+    return (
+      <PageShell noSidebar={!signedIn}>
+        {header}
+        <main className='mx-auto w-full max-w-lg px-3 py-5 sm:px-4 sm:py-6'>
+          <EventQR eventId={link.eventId} token={link.token} />
+        </main>
+      </PageShell>
+    )
+  }
+
   if (selected) {
     return (
       <PageShell noSidebar={!signedIn}>
@@ -148,7 +145,7 @@ export default function QRDisplayScreen() {
               {t('events.allEvents')}
             </button>
           )}
-          <EventQR event={selected} tick={tick} />
+          <EventQR eventId={selected.id} listed={selected} />
         </main>
       </PageShell>
     )
@@ -207,9 +204,8 @@ export default function QRDisplayScreen() {
                 >
                   <p className='m-0 text-sm font-semibold tracking-tight text-foreground sm:text-base'>{evt.name}</p>
                   <p className='m-0 mt-1 text-xs text-muted-foreground sm:text-sm'>
-                    {t('events.endsInScope', {
-                      church: evt.scope_church_name,
-                      time: formatDistanceToNowStrict(new Date(evt.ends_at)),
+                    {evt.scope_church_name} · {t('events.endsInScope', {
+                      duration: formatDistanceToNowStrict(new Date(evt.ends_at)),
                     })}
                   </p>
                 </button>
@@ -233,15 +229,13 @@ export default function QRDisplayScreen() {
   )
 }
 
-function EventQR({ event, tick }: { event: CheckinEventRow; tick: number }) {
+function EventQR(
+  { eventId, listed, token }: { eventId: string; listed?: CheckinEventRow; token?: string },
+) {
   const { t } = useTranslation()
-  const [token, setToken] = useState<string | null>(null)
   const [qrSize, setQrSize] = useState(260)
-  const showQr = event.allowed_check_in_methods.includes('QR')
-  const showPin = event.allowed_check_in_methods.includes('PIN')
-  // Secret is fetched, not carried on the event row (migration 038).
-  const secretHex = useEventDisplaySecret(event.id)
-  const { pin, secsLeft } = useRotatingPin({ id: event.id, qr_secret_hex: secretHex }, showPin)
+  const { qr, pin, secsLeft, reason, event: described } = useEventDisplayCodes(eventId, { token })
+  const event = listed ?? described
 
   useEffect(() => {
     const updateSize = () => {
@@ -253,16 +247,15 @@ function EventQR({ event, tick }: { event: CheckinEventRow; tick: number }) {
     return () => window.removeEventListener('resize', updateSize)
   }, [])
 
-  useEffect(() => {
-    if (!showQr) return
-    let cancelled = false
-    ;(async () => {
-      if (!secretHex) return
-      const t = await generateQrToken({ secretHex, eventId: event.id, bucket: currentBucket() })
-      if (!cancelled) setToken(t)
-    })()
-    return () => { cancelled = true }
-  }, [event.id, secretHex, tick, showQr])
+  if (reason) {
+    const message = reason === 'event_not_open' ? t('events.codes.notOpen')
+      : reason === 'unreachable' ? t('events.codes.failed')
+      : t('events.codes.needsLink')
+    return <Alert variant='info'>{message}</Alert>
+  }
+  if (!event) return <Spinner />
+  const showQr = event.allowed_check_in_methods.includes('QR')
+  const showPin = event.allowed_check_in_methods.includes('PIN')
 
   return (
     <div className='surface-card p-4 text-center sm:p-5'>
@@ -271,7 +264,7 @@ function EventQR({ event, tick }: { event: CheckinEventRow; tick: number }) {
       </p>
       <h3 className='m-0 mb-4 text-base font-semibold tracking-tight text-foreground'>{event.name}</h3>
       {showQr ? (
-        token ? <QRCodeDisplay value={token} size={qrSize} /> : <Spinner />
+        qr ? <QRCodeDisplay value={qr} size={qrSize} /> : <Spinner />
       ) : (
         <div
           className='mx-auto rounded-xl border border-dashed border-border bg-secondary p-6 text-center'
@@ -292,12 +285,8 @@ function EventQR({ event, tick }: { event: CheckinEventRow; tick: number }) {
         </div>
       )}
       <p className='m-0 mt-4 text-xs text-muted-foreground'>
-        {(showQr || showPin)
-          ? t('events.endsInRotates', {
-              time: formatDistanceToNowStrict(new Date(event.ends_at)),
-              seconds: secsLeft,
-            })
-          : t('events.endsIn', { time: formatDistanceToNowStrict(new Date(event.ends_at)) })}
+        {t('events.endsIn', { duration: formatDistanceToNowStrict(new Date(event.ends_at)) })}
+        {(showQr || showPin) && t('events.endsInRotates', { secs: secsLeft })}
       </p>
     </div>
   )
