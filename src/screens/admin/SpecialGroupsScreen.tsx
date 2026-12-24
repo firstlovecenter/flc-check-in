@@ -11,6 +11,7 @@ import {
   removeMemberFromSpecialGroup, searchMemberProfiles,
   type SpecialGroup, type SpecialGroupMember,
 } from '../../utils/supabaseCheckins'
+import { friendlyErrorMessage } from '../../utils/network'
 
 // ─── View state machine ───────────────────────────────────────────────────────
 type View =
@@ -59,7 +60,7 @@ function GroupList({ userId, onSelect, onCreate }: { userId: string; onSelect: (
   useEffect(() => {
     listSpecialGroups()
       .then(setGroups)
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(friendlyErrorMessage(e)))
       .finally(() => setLoading(false))
   }, [])
 
@@ -141,7 +142,7 @@ function GroupDetail({ groupId, onBack, onEdit }: { groupId: string; onBack: () 
   }
 
   useEffect(() => {
-    reload().catch((e) => setError(e.message)).finally(() => setLoading(false))
+    reload().catch((e) => setError(friendlyErrorMessage(e))).finally(() => setLoading(false))
   }, [groupId])
 
   // Debounced people search
@@ -171,7 +172,7 @@ function GroupDetail({ groupId, onBack, onEdit }: { groupId: string; onBack: () 
       await addMembersToSpecialGroup(groupId, [{ id: m.id, name }])
       setSearch(''); setSearchResults([])
       await reload()
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyErrorMessage(e)) }
     finally { setAdding(false) }
   }
 
@@ -180,7 +181,7 @@ function GroupDetail({ groupId, onBack, onEdit }: { groupId: string; onBack: () 
     try {
       await removeMemberFromSpecialGroup(groupId, memberId)
       setMembers((prev) => prev.filter((m) => m.member_id !== memberId))
-    } catch (e: any) { setError(e.message) }
+    } catch (e: any) { setError(friendlyErrorMessage(e)) }
     finally { setRemoving(null) }
   }
 
@@ -190,7 +191,7 @@ function GroupDetail({ groupId, onBack, onEdit }: { groupId: string; onBack: () 
     try {
       await deleteSpecialGroup(groupId)
       onBack()
-    } catch (e: any) { setError(e.message); setDeleting(false) }
+    } catch (e: any) { setError(friendlyErrorMessage(e)); setDeleting(false) }
   }
 
   if (loading) return <Spinner />
@@ -233,7 +234,7 @@ function GroupDetail({ groupId, onBack, onEdit }: { groupId: string; onBack: () 
             type='text'
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('groups.searchPlaceholder')}
+            enterKeyHint='search' autoCapitalize='none' placeholder={t('groups.searchPlaceholder')}
             className='input-field'
             autoComplete='off'
             disabled={adding}
@@ -323,7 +324,7 @@ function GroupForm({ groupId, userId, onSaved, onCancel }: {
     if (!groupId) return
     getSpecialGroup(groupId)
       .then((g) => { if (g) { setName(g.name); setDescription(g.description || '') } })
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(friendlyErrorMessage(e)))
       .finally(() => setLoading(false))
   }, [groupId])
 
@@ -341,7 +342,7 @@ function GroupForm({ groupId, userId, onSaved, onCancel }: {
         onSaved(g.id)
       }
     } catch (e: any) {
-      setError(e.message)
+      setError(friendlyErrorMessage(e))
     } finally {
       setSaving(false)
     }
@@ -361,7 +362,7 @@ function GroupForm({ groupId, userId, onSaved, onCancel }: {
             value={name}
             onChange={(e) => setName(e.target.value)}
             className='input-field'
-            placeholder={t('groups.form.namePlaceholder')}
+            autoCapitalize='words' enterKeyHint='done' placeholder={t('groups.form.namePlaceholder')}
             autoFocus
           />
         </Field>

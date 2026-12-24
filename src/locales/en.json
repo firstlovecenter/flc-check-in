@@ -160,6 +160,7 @@
     "method": {
       "QR": "QR",
       "PIN": "PIN",
+      "BIOMETRIC": "Biometric",
       "MANUAL": "MANUAL"
     },
     "pagination": {
@@ -375,12 +376,24 @@
       "wrongPin": "Wrong PIN. {{count}} attempts left.",
       "deviceAlreadyUsed": "This device has already been used by another leader for this event.",
       "notStarted": "Check-in hasn't opened yet.",
-      "wrongPinRetry": "Wrong PIN. Enter the code on the venue screen now."
+      "wrongPinRetry": "Wrong PIN. Enter the code on the venue screen now.",
+      "biometricExpired": "That took too long to confirm. Please try again.",
+      "biometricFailed": "Your fingerprint or face could not be verified. Please try again.",
+      "biometricOtherMember": "This phone is registered to another member for biometric check-in. Use your own phone or another method."
     },
     "recordingCheckIn": "Recording your check-in",
     "rotatingPin": {
       "label": "PIN",
       "rotatesIn": "· rotates in {{seconds}}s"
+    },
+    "biometric": {
+      "hint": "Confirm it's you with the fingerprint or face set up on this phone. It never leaves your phone.",
+      "submit": "Check in with fingerprint or face",
+      "promptTitle": "Confirm it's you",
+      "appOnly": "Fingerprint and face check-in works in the FLC One and Hineni apps, not in a browser. Use another method here, or open the app.",
+      "notSetUp": "This phone has no secure fingerprint or face unlock set up. Add one in your phone settings, or use another method.",
+      "unavailable": "This phone can't confirm fingerprints or faces securely enough. Use another method.",
+      "needsInternet": "Fingerprint and face check-in needs an internet connection."
     }
   },
   "empty": {
@@ -677,6 +690,7 @@
   },
   "profile": {
     "title": "My Profile",
+    "setup": "Profile Setup",
     "backHome": "Home",
     "loadError": "Could not load profile.",
     "cachedOnly": "— showing cached info only. {{error}}",
@@ -853,7 +867,8 @@
       "occurrences": "Number of occurrences",
       "starts": "Starts",
       "venue": "Venue / Location name",
-      "pinRotates": "The PIN is created automatically and changes every 15 seconds. It shows on the venue screen."
+      "pinRotates": "The PIN is created automatically and changes every 15 seconds. It shows on the venue screen.",
+      "biometricHint": "Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do."
     },
     "scope": {
       "churchScopes": "Church scopes",
@@ -995,7 +1010,7 @@
     }
   },
   "geofencePicker": {
-    "searchPlaceholder": "🔍 Search for a venue, address, or place name",
+    "searchPlaceholder": "🔍 Search for a place, or paste coordinates",
     "searching": "Searching…",
     "mode": {
       "circle": "Circle",
@@ -1023,7 +1038,10 @@
       "unavailable": "Position unavailable — no GPS signal.",
       "timeout": "Location request timed out.",
       "couldNotGet": "Could not get location"
-    }
+    },
+    "noResults": "No places found. Try a nearby landmark, or paste the coordinates from Google Maps (press and hold the spot to see them).",
+    "searchUnavailable": "Search isn't available right now. Check your internet connection and try again.",
+    "pinnedLocation": "Pinned location"
   },
   "reports": {
     "title": "Reports",
@@ -1251,5 +1269,22 @@
     "exportFailed": "Export failed",
     "sessionExpired": "Your session expired. Please sign in again.",
     "networkStruggling": "The network is struggling right now. Please try again."
+  },
+  "biometricSetup": {
+    "appOnly": "Available in the Hineni app on your phone, not in a browser",
+    "phoneNotReady": "Set up a fingerprint or face unlock in this phone's settings first",
+    "checking": "Checking…",
+    "retry": "Couldn't check this phone. Tap to try again",
+    "title": "Set up biometric check-in",
+    "body": "Check in with the fingerprint or face already set up on this phone, at events that allow it. It never leaves your phone.",
+    "setUp": "Set up",
+    "notNow": "Not now",
+    "row": "Biometric check-in",
+    "ready": "Set up on this phone",
+    "offer": "Check in with your fingerprint or face",
+    "otherMember": "This phone is already set up for another member.",
+    "replaces": "This will replace the phone you set up before.",
+    "firstUse": "Biometric check-in isn't set up on this phone yet. Checking in now also sets it up.",
+    "failed": "Biometric check-in could not be set up. Check your connection and try again."
   }
 }

@@ -20,6 +20,8 @@ interface Props {
    *  `compact` — compact header pill for TopBar on secondary screens. */
   variant?: 'full' | 'compact'
   className?: string
+  /** On an event page: shows and changes the role for that event only. */
+  event?: { id: string; hat: RoleScope | null }
 }
 
 /**
@@ -30,9 +32,16 @@ export default function ChurchScopeSwitcher({
   fallback,
   variant = 'full',
   className,
+  event,
 }: Props) {
   const { t } = useTranslation()
-  const { focusedHat, availableHats, setFocusedHat } = useChurchFocus()
+  const focus = useChurchFocus()
+  const { availableHats } = focus
+  const focusedHat = event ? event.hat : focus.focusedHat
+  const setFocusedHat = (hat: RoleScope | null) => {
+    if (!event) focus.setFocusedHat(hat)
+    else if (hat) focus.setEventHat(event.id, hat)
+  }
   const [open, setOpen] = useState(false)
   const [menuOrigin, setMenuOrigin] = useState<string>('top center')
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -141,7 +150,8 @@ export default function ChurchScopeSwitcher({
                 />
               ))}
 
-              <ProfileRoleCard
+              {/* Browsing every role at once says nothing about one event. */}
+              {!event && <ProfileRoleCard
                 name={t('nav.allRoles', 'All Roles')}
                 level='oversight'
                 roleText='View'
@@ -151,7 +161,7 @@ export default function ChurchScopeSwitcher({
                   setFocusedHat(null)
                   setOpen(false)
                 }}
-              />
+              />}
             </div>
           </section>
         </>,

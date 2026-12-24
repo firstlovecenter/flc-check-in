@@ -8,6 +8,7 @@ import {
 } from '../utils/auth'
 import { syncGraphProfileForUserBackground } from '../utils/graphProfileSync'
 import LocationPermissionBanner from './LocationPermissionBanner'
+import { BiometricSetupPrompt } from './BiometricSetup'
 import Spinner from './Spinner'
 import { Button } from './ui/button'
 
@@ -131,6 +132,7 @@ export default function RequireAuth({ children }) {
   return (
     <>
       <LocationPermissionBanner />
+      <BiometricSetupPrompt />
       {children}
     </>
   )

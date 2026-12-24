@@ -100,15 +100,6 @@ export default function LoginScreen() {
         </div>
       )}
 
-      {error && (
-        <div
-          role='alert'
-          className='mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
-        >
-          {error}
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className='space-y-4' noValidate>
         <div className='space-y-1.5'>
           <Label htmlFor='login-email'>{t('auth.signIn.emailLabel')}</Label>
@@ -117,6 +108,9 @@ export default function LoginScreen() {
             type='email'
             autoComplete='email'
             inputMode='email'
+            enterKeyHint='next'
+            autoCapitalize='none'
+            autoCorrect='off'
             placeholder={t('auth.signIn.emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -132,6 +126,8 @@ export default function LoginScreen() {
               id='login-password'
               type={showPassword ? 'text' : 'password'}
               autoComplete='current-password'
+              enterKeyHint='go'
+              autoCapitalize='none'
               placeholder={t('auth.signIn.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -159,6 +155,15 @@ export default function LoginScreen() {
             {t('auth.signIn.forgotPassword')}
           </Link>
         </div>
+
+        {error && (
+          <div
+            role='alert'
+            className='rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
+          >
+            {error}
+          </div>
+        )}
 
         <Button
           type='submit'

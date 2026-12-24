@@ -6,11 +6,11 @@ import { Alert } from '../../components/ui/alert'
 import { getCurrentUser } from '../../utils/auth'
 import { useChurchFocus } from '../../contexts/ChurchFocusContext'
 import {
-  loadEventEntryState,
+  loadEventRole,
   resolveEventEntryRoute,
   capsForEntry,
   type EventEntryRoute,
-  type EventEntryState,
+  type EventRole,
 } from '../../utils/eventEntryGate'
 import type { ViewerCaps } from '../../utils/eventCaps'
 import { friendlyErrorMessage } from '../../utils/network'
@@ -21,21 +21,24 @@ type GateState =
   | { status: 'loading' }
   | { status: 'error'; error: string }
   | { status: 'route'; route: EventEntryRoute }
-  | { status: 'dashboard'; caps: ViewerCaps | null }
-  | { status: 'no-access'; entry: EventEntryState }
+  | { status: 'dashboard'; caps: ViewerCaps | null; hat: EventRole['hat'] }
+  | { status: 'no-access'; role: EventRole }
 
 /** Cheap snapshot gate before any dashboard eligibility fan-out.
  *
- *  Routing is decided by the hat the user is CURRENTLY wearing, not by the
- *  highest role they hold anywhere — see utils/eventEntryGate.ts for why that
- *  distinction is the whole point. Switching hats re-runs the gate, so a user
- *  who lands somewhere unexpected can correct it without leaving the screen. */
+ *  Decided by the user's best role FOR THIS EVENT (pickEventRole), so someone
+ *  with several roles gets the full report without switching first. A role held
+ *  elsewhere in the church never counts. Picking another role on the event
+ *  re-runs the gate. People who manage the event land on the dashboard, where
+ *  "Check in now" is the first button. */
 export default function EventEntryScreen() {
   const { t } = useTranslation()
   const { eventId } = useParams()
   const [searchParams] = useSearchParams()
   const user = getCurrentUser()
-  const { focusedHat } = useChurchFocus()
+  const { focusedHat, availableHats, eventHatKeys } = useChurchFocus()
+  const chosenKey = eventId ? eventHatKeys[eventId] : undefined
+  const rolesKey = chosenKey ?? availableHats.map((h) => h.key).join()
   const [state, setState] = useState<GateState>({ status: 'loading' })
 
   // ScopeBreakdown → `/events/:id?scopeLevel=&scopeChurchId=` is a dashboard
@@ -56,27 +59,27 @@ export default function EventEntryScreen() {
         // what lets useEventEligibility drop its graph-backed capability
         // cascade entirely. Previously drill-downs passed caps: null and fell
         // through to that cascade, so the Neo4j path stayed alive for them.
-        const entry = await loadEventEntryState(eventId, user, focusedHat)
+        const role = await loadEventRole(eventId, user, { hats: availableHats, focusedHat, chosenKey })
+        const { hat, entry } = role
         if (cancelled) return
 
-        const caps = capsForEntry(user, focusedHat, entry)
-        // This hat gives the user nothing here — but another of their hats
-        // might. Say so plainly instead of showing an empty dashboard.
+        const caps = capsForEntry(user, hat, entry)
+        // Say so plainly instead of showing an empty dashboard.
         if (entry.found && !caps.canView && !caps.canCheckIn && !caps.canManage) {
-          setState({ status: 'no-access', entry })
+          setState({ status: 'no-access', role })
           return
         }
 
-        const route = resolveEventEntryRoute(user, focusedHat, entry, { hasScopeDrilldown })
-        setState(route === 'dashboard' ? { status: 'dashboard', caps } : { status: 'route', route })
+        const route = resolveEventEntryRoute(user, hat, entry, { hasScopeDrilldown })
+        setState(route === 'dashboard' ? { status: 'dashboard', caps, hat } : { status: 'route', route })
       } catch (err: any) {
         if (!cancelled) setState({ status: 'error', error: friendlyErrorMessage(err) })
       }
     })()
 
     return () => { cancelled = true }
-    // focusedHat.key in the deps: switching hats must re-decide the route.
-  }, [eventId, user?.userId, user?.email, hasScopeDrilldown, focusedHat?.key])
+    // rolesKey: picking a role here, or roles arriving late, re-decides the route.
+  }, [eventId, user?.userId, user?.email, hasScopeDrilldown, rolesKey])
 
   if (!user) return null
   if (!eventId) return <Alert variant='destructive'>{t('events.missingEvent')}</Alert>
@@ -94,7 +97,14 @@ export default function EventEntryScreen() {
   }
 
   if (state.status === 'no-access') {
-    return <WrongHatNotice scopeChurchName={state.entry.scopeChurchName} />
+    return (
+      <WrongHatNotice
+        eventId={eventId}
+        hat={state.role.hat}
+        canSwitch={!!chosenKey && availableHats.length > 1}
+        scopeChurchName={state.role.entry.scopeChurchName}
+      />
+    )
   }
 
   if (state.status === 'route' && state.route === 'checkin') {
@@ -107,5 +117,11 @@ export default function EventEntryScreen() {
 
   // Hand the already-resolved capabilities down so the dashboard does not
   // re-derive them through the legacy cascade (and its Neo4j calls).
-  return <EventDashboard eventId={eventId} capsOverride={state.status === 'dashboard' ? state.caps : null} />
+  return (
+    <EventDashboard
+      eventId={eventId}
+      capsOverride={state.status === 'dashboard' ? state.caps : null}
+      eventHat={state.status === 'dashboard' ? state.hat : null}
+    />
+  )
 }

@@ -1,6 +1,6 @@
--- DRAFT 052: Personal data and event secrets are no longer public.
+-- 052: Personal data and event secrets are no longer public.
 --
--- NOT APPLIED. Requires 051.
+-- Applied to production 2026-12-24. Rollback: supabase/rollbacks/20261224175713_lock_reads.down.sql
 --
 -- Today the publishable key, which ships in every copy of the app, can read
 -- every member's email and phone number, and every event's qr_secret and
@@ -17,7 +17,6 @@
 -- Any signed-in person can still read these tables. Narrowing that by church is
 -- separate work.
 --
--- Rollback: 052_lock_reads.down.sql
 
 do $$
 declare

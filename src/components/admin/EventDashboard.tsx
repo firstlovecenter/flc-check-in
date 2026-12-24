@@ -21,6 +21,7 @@ import EventLiveHeader, { AttendanceBar } from './EventLiveHeader'
 import InlineScopeRollup from './InlineScopeRollup'
 import EventDashboardSkeleton from './EventDashboardSkeleton'
 import ChurchScopeSwitcher from '../ChurchScopeSwitcher'
+import type { RoleScope } from '../../utils/roleScopes'
 import LanguageSwitcher from '../LanguageSwitcher'
 import { PageShell, PageMain } from '../layout/PageShell'
 import { CenterCard } from '../layout/CenterCard'
@@ -57,12 +58,14 @@ function uniqueIds(ids: Array<string | null | undefined>): string[] {
   )
 }
 
-export default function EventDashboard({ eventId, capsOverride = null }: {
+export default function EventDashboard({ eventId, capsOverride = null, eventHat = null }: {
   eventId: string
   /** Capabilities already resolved by the entry gate from the active hat.
    *  Passing them skips useEventEligibility's legacy cascade and the two
    *  Neo4j calls that only existed to feed it. */
   capsOverride?: ViewerCaps | null
+  /** The role those capabilities belong to. */
+  eventHat?: RoleScope | null
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -386,8 +389,9 @@ export default function EventDashboard({ eventId, capsOverride = null }: {
         </div>
 
         {/* Church in Focus, on the event page too: capability here follows the
-            active hat, so the control that changes it must be reachable. */}
-        <ChurchScopeSwitcher />
+            role used on this event, so the control that changes it must be
+            reachable. */}
+        <ChurchScopeSwitcher event={{ id: eventId, hat: eventHat }} />
 
         {viewerCaps.canCheckIn && !isCheckedIn && event.status === 'ACTIVE' && (
           <MagneticButton

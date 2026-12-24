@@ -16,9 +16,10 @@ import GeofenceGuard from '../components/checkin/GeofenceGuard'
 import QRScanner from '../components/checkin/QRScanner'
 import PinEntry from '../components/checkin/PinEntry'
 import RotatingPinDisplay from '../components/checkin/RotatingPinDisplay'
+import { BiometricFirstUseNote } from '../components/BiometricSetup'
 import LocationPreWarmer from '../components/LocationPreWarmer'
 import { getCurrentUser, formatName, logout } from '../utils/auth'
-import { openCheckIn, submitCheckIn } from '../utils/supabaseCheckins'
+import { openCheckIn, requestBiometricChallenge, submitBiometricCheckIn, submitCheckIn } from '../utils/supabaseCheckins'
 import { candidateMemberIds } from '../utils/eventEntryGate'
 import { getDeviceFingerprint, warmDeviceFingerprint } from '../utils/deviceFingerprint'
 import { getCurrentPosition } from '../utils/geo'
@@ -33,6 +34,7 @@ import {
   removePendingOfflineCheckIn,
   type PendingCheckIn,
 } from '../utils/offlineCheckins'
+import { biometricSupport, coordinateText, signWithBiometrics, type BiometricSupport } from '../utils/biometricCheckIn'
 import i18n from '../lib/i18n'
 
 // Submission failures that are about the DEVICE or ACCOUNT, not the attempt —
@@ -106,7 +108,7 @@ export default function CheckInFormScreen() {
         if (queuedForEvent) setPendingOffline(queuedForEvent)
         // Default tab: first allowed method that's not MANUAL
         const tabs = evt.allowed_check_in_methods.filter((m) => m !== 'MANUAL')
-        setActiveTab(tabs[0] || null)
+        setActiveTab(await firstUsableMethod(tabs))
       } catch (err: any) {
         if (cancelled) return
         const cached = await getOfflineCheckInSession<{ event: any; record: any; savedAt: number }>(user.userId, eventId)
@@ -114,7 +116,7 @@ export default function CheckInFormScreen() {
           setEvent(cached.event)
           setExistingRecord(cached.record)
           const tabs = (cached.event.allowed_check_in_methods || []).filter((m) => m !== 'MANUAL')
-          setActiveTab(tabs[0] || null)
+          setActiveTab(await firstUsableMethod(tabs))
           const queued = await getPendingOfflineCheckIns(user.userId)
           setPendingOffline(queued.find((item) => item.eventId === eventId && item.member.id === user.userId) ?? null)
         } else {
@@ -185,6 +187,61 @@ export default function CheckInFormScreen() {
       setSubmitting(false)
     }
   }, [event, eventId, online, submitting, user.firstName, user.lastName, user.level, user.title, user.unitName, user.userId])
+
+  const submitBiometric = useCallback(async (position) => {
+    if (submitting) return
+    setSubmitting(true)
+    setSubmitError(null)
+    try {
+      const fingerprint = await getDeviceFingerprint()
+      const challenge = await requestBiometricChallenge(eventId, fingerprint)
+      if (!challenge?.ok) {
+        setSubmitError(reasonText(challenge ?? { reason: 'biometric_failed' }))
+        return
+      }
+      const fields = {
+        nonce: challenge.nonce,
+        event_id: eventId,
+        member_id: user.userId,
+        fingerprint,
+        lat: coordinateText(position.lat),
+        lng: coordinateText(position.lng),
+      }
+      const signed = await signWithBiometrics(fields, {
+        title: t('checkin.biometric.promptTitle'),
+        subtitle: event.name,
+        cancel: t('common.cancel'),
+      })
+      if (signed.status === 'cancelled') return
+      if (signed.status === 'failed') {
+        setSubmitError(signed.message ?? t('checkin.biometric.unavailable'))
+        return
+      }
+      setConfirming(true)
+      const result = await submitBiometricCheckIn({
+        ...fields,
+        member_name: formatName(user),
+        member_role: user.level ?? null,
+        member_unit: user.unitName ?? null,
+        public_key: signed.publicKey,
+        signature: signed.signature,
+        platform: 'android',
+      })
+      if (result?.ok) {
+        vibrateSuccess()
+        setSuccess(result.record)
+      } else if (HARD_FAILURE_REASONS.has(result?.reason)) {
+        setHardError(reasonText(result))
+      } else {
+        setSubmitError(reasonText(result ?? { reason: 'biometric_failed' }))
+      }
+    } catch (err: any) {
+      setSubmitError(friendlyErrorMessage(err))
+    } finally {
+      setConfirming(false)
+      setSubmitting(false)
+    }
+  }, [event, eventId, submitting, t, user.firstName, user.lastName, user.level, user.title, user.unitName, user.userId])
 
   const handleQR  = useCallback((token, position) => submit('QR',  { qrToken: token }, position), [submit])
   const handlePIN = useCallback((pin, position)   => submit('PIN', { pin },            position), [submit])
@@ -367,7 +424,7 @@ export default function CheckInFormScreen() {
           <ScreenHeader title={event.name} back={{ to: '/home', label: t('nav.home') }} />
           <PageMainNarrow className='py-6'>
             <p className='section-heading mb-4'>{event.scope_level} · {event.scope_church_name}</p>
-            {submitError && <Alert variant='destructive' className='mb-4 text-center'>{submitError}</Alert>}
+            {submitError && activeTab === 'QR' && <Alert variant='destructive' className='mb-4 text-center'>{submitError}</Alert>}
 
             {event.allowed_check_in_methods.filter((m) => m !== 'MANUAL').length > 1 && (
               <TabPillGlide
@@ -377,7 +434,7 @@ export default function CheckInFormScreen() {
                 onChange={(m) => { setActiveTab(m); setSubmitError(null) }}
                 options={event.allowed_check_in_methods
                   .filter((m) => m !== 'MANUAL')
-                  .map((m) => ({ value: m, label: m }))}
+                  .map((m) => ({ value: m, label: t(`common.method.${m}`) }))}
               />
             )}
 
@@ -402,10 +459,42 @@ export default function CheckInFormScreen() {
               </div>
             )}
 
+            {activeTab === 'BIOMETRIC' && (
+              <BiometricPanel online={online} submitting={submitting} onConfirm={() => submitBiometric(position)} />
+            )}
+
+            {submitError && activeTab !== 'QR' && <Alert variant='destructive' className='mt-4 text-center'>{submitError}</Alert>}
+
           </PageMainNarrow>
         </PageShell>
       )}
     </GeofenceGuard>
+  )
+}
+
+/** The first method this device can use, so nobody opens on one that only the app supports. */
+async function firstUsableMethod(methods: string[]): Promise<string | null> {
+  if (methods[0] !== 'BIOMETRIC' || methods.length === 1) return methods[0] ?? null
+  return (await biometricSupport()) === 'ready' ? methods[0] : methods[1]
+}
+
+function BiometricPanel({ online, submitting, onConfirm }: { online: boolean; submitting: boolean; onConfirm: () => void }) {
+  const { t } = useTranslation()
+  const [support, setSupport] = useState<BiometricSupport | null>(null)
+  useEffect(() => { void biometricSupport().then(setSupport) }, [])
+  if (!support) return null
+  const blocked = support === 'app_only' ? 'checkin.biometric.appOnly'
+    : support === 'not_set_up' ? 'checkin.biometric.notSetUp'
+    : !online ? 'checkin.biometric.needsInternet' : null
+  if (blocked) return <Alert className='text-center'>{t(blocked)}</Alert>
+  return (
+    <div className='flex flex-col gap-4'>
+      <p className='text-center text-sm text-muted-foreground'>{t('checkin.biometric.hint')}</p>
+      <BiometricFirstUseNote />
+      <Button type='button' size='lg' className='w-full' disabled={submitting} onClick={onConfirm}>
+        {t('checkin.biometric.submit')}
+      </Button>
+    </div>
   )
 }
 
@@ -440,13 +529,17 @@ function reasonText(result) {
       return result.claimed_by_name
         ? i18n.t('checkin.reasons.deviceUsedBy', { name: result.claimed_by_name })
         : i18n.t('checkin.reasons.deviceAlreadyUsed')
+    case 'biometric_expired':
+    case 'biometric_required':   return i18n.t('checkin.reasons.biometricExpired')
+    case 'biometric_failed':     return i18n.t('checkin.reasons.biometricFailed')
+    case 'biometric_other_member': return i18n.t('checkin.reasons.biometricOtherMember')
     case 'identity_required':    return i18n.t('checkin.reasons.identityRequired')
     case 'identity_mismatch':    return i18n.t('checkin.reasons.identityMismatch')
     case 'already_checked_in':   return i18n.t('checkin.reasons.alreadyCheckedIn')
     case 'unsupported_method':   return i18n.t('checkin.reasons.unsupportedMethod')
-    case 'server_error':         return result.detail || i18n.t('checkin.reasons.serverError')
+    case 'server_error':         return friendlyErrorMessage(result.detail, i18n.t('checkin.reasons.serverError'))
     case 'rpc_error':
-    case 'db_error':             return result.error || i18n.t('checkin.reasons.serverError')
+    case 'db_error':             return friendlyErrorMessage(result.error, i18n.t('checkin.reasons.serverError'))
     default:                     return result.reason || i18n.t('checkin.reasons.failed')
   }
 }

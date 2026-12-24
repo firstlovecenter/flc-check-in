@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import TopBar from '../components/TopBar'
 import Spinner from '../components/Spinner'
+import { BiometricSetupRow } from '../components/BiometricSetup'
 import { PageShell, PageMainNarrow } from '../components/layout/PageShell'
 import { Card, CardContent } from '../components/ui/card'
 import { Alert } from '../components/ui/alert'
@@ -15,6 +16,7 @@ import { getCurrentUser, logout } from '../utils/auth'
 import { getUserRoleScopes } from '../utils/roleScopes'
 import { resolveCurrentMember } from '../utils/membersApi'
 import { getAttendanceStats } from '../utils/supabaseCheckins'
+import { friendlyErrorMessage } from '../utils/network'
 
 const LEVEL_ORDER = ['denomination', 'oversight', 'campus', 'stream', 'council', 'governorship', 'bacenta']
 
@@ -88,7 +90,7 @@ export default function ProfileScreen() {
         const m = await resolveCurrentMember(user)
         if (!cancelled) setMember(m)
       } catch (err: any) {
-        if (!cancelled) setError(err.message || t('profile.loadError'))
+        if (!cancelled) setError(friendlyErrorMessage(err, t('profile.loadError')))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -172,6 +174,14 @@ export default function ProfileScreen() {
             {error} — {t('profile.cachedOnly')}
           </Alert>
         )}
+
+        <SectionCard
+          title={t('profile.setup')}
+          tone='brand'
+          icon={<SvgIcon d='M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-8 2-8 5v2h10.1a6 6 0 0 1 2.4-6.3A13 13 0 0 0 12 14zm10.6 1.6-1.4-1.4-3.7 3.7-1.7-1.7-1.4 1.4 3.1 3.1z' />}
+        >
+          <BiometricSetupRow />
+        </SectionCard>
 
         {stats && (
           <SectionCard

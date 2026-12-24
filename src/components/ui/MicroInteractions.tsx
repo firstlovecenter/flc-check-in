@@ -634,6 +634,10 @@ export function SearchExpandField({
             ref={inputRef}
             id={inputId}
             type='search'
+            enterKeyHint='search'
+            autoCapitalize='none'
+            autoCorrect='off'
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onBlur={() => {

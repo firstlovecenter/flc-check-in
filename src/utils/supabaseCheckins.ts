@@ -652,6 +652,14 @@ export async function getEventScopes(eventId: string): Promise<EventScopeRef[]> 
   return (data || []).map((r: any) => ({ level: r.scope_level, id: r.scope_church_id, name: r.scope_church_name }))
 }
 
+/** A church's own id plus every church above it. Empty when the tree has not
+ *  recorded this church. */
+export async function getChurchAncestorIds(level: string, id: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('get_ancestor_scopes', { p_level: level, p_id: id })
+  if (error) throw error
+  return (data || []).map((r: any) => r.id)
+}
+
 /** Record the extra churches of a multi-church event. The event row keeps the
  *  primary; without this the others were silently dropped, so their leaders
  *  were on the roster but could not find the event. */
@@ -1492,6 +1500,43 @@ export async function submitCheckIn(input) {
   if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
     ;({ data, error } = await supabase.rpc('submit_checkin', params))
   }
+  if (error) return { ok: false, reason: 'rpc_error', error: error.message }
+  return data
+}
+
+/** One-time code that the phone signs after a fingerprint or face match. */
+export async function requestBiometricChallenge(eventId: string | null, fingerprint: string): Promise<any> {
+  const params = { p_event_id: eventId, p_fingerprint: fingerprint }
+  let { data, error } = await supabase.rpc('biometric_challenge', params)
+  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
+    ;({ data, error } = await supabase.rpc('biometric_challenge', params))
+  }
+  if (error) return { ok: false, reason: 'rpc_error', error: error.message }
+  return data
+}
+
+export type BiometricStatus = { registered: boolean; other_phone: boolean; other_member: boolean }
+
+/** Whether this phone is set up for biometric check-in. Null when the server can't say. */
+export async function getBiometricStatus(fingerprint: string): Promise<BiometricStatus | null> {
+  const read = () => supabase.rpc('biometric_status', { p_fingerprint: fingerprint })
+  let { data, error } = await read()
+  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) ({ data, error } = await read())
+  return !error && data?.ok ? data : null
+}
+
+/** Sends a signed fingerprint/face check-in, or a phone setup (action "enrol"). The biometric-checkin function
+ *  verifies the signature, then applies the same rules as submit_checkin.
+ *  Resending is safe: a check-in that already landed comes back as recorded. */
+export async function submitBiometricCheckIn(body: Record<string, string | null>): Promise<any> {
+  const send = () => supabase.functions.invoke('biometric-checkin', { body })
+  let { data, error } = await send()
+  for (const maxWaitMs of [1000, 3000]) {
+    if (!error) break
+    await new Promise((r) => setTimeout(r, maxWaitMs * (0.4 + Math.random() * 0.6)))
+    ;({ data, error } = await send())
+  }
+  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) ({ data, error } = await send())
   if (error) return { ok: false, reason: 'rpc_error', error: error.message }
   return data
 }

@@ -106,7 +106,7 @@ export interface AppUser {
 
 // ─── Supabase rows ──────────────────────────────────────────────────────────
 export type EventStatus = 'ACTIVE' | 'PAUSED' | 'ENDED'
-export type CheckInMethod = 'QR' | 'PIN' | 'MANUAL'
+export type CheckInMethod = 'QR' | 'PIN' | 'BIOMETRIC' | 'MANUAL'
 export type GeofenceType = 'circle' | 'polygon'
 
 export interface CheckinEventRow {

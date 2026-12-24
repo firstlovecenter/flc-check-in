@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CenterCard } from '../layout/CenterCard'
-import { useChurchFocus } from '../../contexts/ChurchFocusContext'
+import type { RoleScope } from '../../utils/roleScopes'
 import ChurchScopeSwitcher from '../ChurchScopeSwitcher'
 
 /**
- * Shown when the hat the user is wearing grants nothing on this event.
+ * Shown when the user's role grants nothing on this event: either none of
+ * their roles does, or the one they picked on this event does not.
  *
  * Before the role model this state did not exist — a user with several roles
  * saw a merged view and simply got whatever the max-of-all-roles heuristic
@@ -16,9 +17,14 @@ import ChurchScopeSwitcher from '../ChurchScopeSwitcher'
  * Users with only one role can't switch, so they get a plain explanation
  * instead of a control that would do nothing.
  */
-export default function WrongHatNotice({ scopeChurchName }: { scopeChurchName?: string | null }) {
+export default function WrongHatNotice({ eventId, hat, canSwitch, scopeChurchName }: {
+  eventId: string
+  hat: RoleScope | null
+  /** False when every role was already tried, so switching cannot help. */
+  canSwitch: boolean
+  scopeChurchName?: string | null
+}) {
   const { t } = useTranslation()
-  const { focusedHat, isMultiRole } = useChurchFocus()
 
   return (
     <CenterCard>
@@ -31,17 +37,17 @@ export default function WrongHatNotice({ scopeChurchName }: { scopeChurchName?: 
             {scopeChurchName
               ? t('checkin.wrongHat.belongsTo', { name: scopeChurchName })
               : t('checkin.wrongHat.belongsElsewhere')}
-            {focusedHat && <> {t('checkin.wrongHat.actingAs', { role: focusedHat.roleLabel })}</>}
+            {hat && <> {t('checkin.wrongHat.actingAs', { role: hat.roleLabel })}</>}
           </p>
         </div>
 
-        {isMultiRole ? (
+        {canSwitch ? (
           <>
             <p className='m-0 text-sm text-muted-foreground'>
               {t('checkin.wrongHat.switchRole')}
             </p>
             <div className='flex justify-center'>
-              <ChurchScopeSwitcher />
+              <ChurchScopeSwitcher event={{ id: eventId, hat }} />
             </div>
           </>
         ) : (

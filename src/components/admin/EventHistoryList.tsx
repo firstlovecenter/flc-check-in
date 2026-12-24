@@ -24,6 +24,7 @@ import {
   useFavoriteEvents,
 } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
+import { friendlyErrorMessage } from '../../utils/network'
 
 const PAST_PREVIEW_LIMIT = 5
 
@@ -69,7 +70,7 @@ export default function EventHistoryList() {
         for (const e of attendedEvts) if (!byId.has(e.id)) byId.set(e.id, e)
         if (!cancelled) setEvents([...byId.values()])
       } catch (err: any) {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(friendlyErrorMessage(err))
       } finally {
         if (!cancelled) setLoading(false)
       }

@@ -1,4 +1,4 @@
--- Rollback for draft 052: makes the reads public again.
+-- Rollback for 052: makes the reads public again.
 grant select on public.checkin_events to anon, authenticated;
 grant execute on function public.get_event_display_secret(uuid) to anon, authenticated;
 grant execute on function public.get_defaulted_profiles(uuid, text[]) to anon, authenticated;

@@ -28,8 +28,17 @@ function joinSignals(a: AbortSignal | null | undefined, b: AbortSignal): AbortSi
   return controller.signal
 }
 
+/** Supabase can reject with a plain `{ message }` object rather than an Error. */
+function messageOf(error: unknown): string {
+  const message = (error as { message?: unknown } | null | undefined)?.message
+  return typeof message === 'string' ? message : typeof error === 'string' ? error : ''
+}
+
+/** Server addresses, raw database errors and error pages mean nothing to a user and must not reach the screen. */
+const SERVER_DETAILS = /(?:https?|wss?):\/\/|supabase|amazonaws|<html|<!doctype|violates |duplicate key|schema cache|syntax error|permission denied for|(?:relation|column) .+ does not exist/i
+
 export function isNetworkError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error || '')
+  const message = messageOf(error)
   return /failed to fetch|load failed|network|timeout|aborted|err_name_not_resolved|upstream unreachable|service unavailable|502|503/i.test(message)
 }
 
@@ -45,20 +54,21 @@ export function isAuthFailure(error: unknown): boolean {
   if (typeof anyErr.response?.status === 'number' && isAuthHttpStatus(anyErr.response.status)) {
     return true
   }
-  const message = anyErr.message || String(error)
+  const message = messageOf(error)
   return /unauthenticated|unauthorized|jwt expired|invalid token|not authenticated/i.test(message)
     && !isNetworkError(error)
 }
 
-export function friendlyErrorMessage(error: unknown): string {
+export function friendlyErrorMessage(error: unknown, fallback?: string): string {
   if (isNetworkError(error)) {
     return i18n.t('common.networkStruggling')
   }
   if (isAuthFailure(error)) {
     return i18n.t('auth.session.expired')
   }
-  const message = error instanceof Error ? error.message : String(error || '')
-  return message || i18n.t('common.somethingWrong')
+  const message = messageOf(error)
+  if (!message || SERVER_DETAILS.test(message)) return fallback || i18n.t('common.somethingWrong')
+  return message
 }
 
 export async function fetchWithTimeout(

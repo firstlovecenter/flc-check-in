@@ -19,6 +19,7 @@ import { Input } from '../ui/input'
 import { HoldToConfirmButton } from '../ui/MicroInteractions'
 import { cn } from '../../lib/utils'
 import type { CheckinEventRow } from '../../types/app'
+import { friendlyErrorMessage } from '../../utils/network'
 
 interface Props {
   event: CheckinEventRow
@@ -59,7 +60,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
       onChange?.(updated)
       onSuccess?.(updated)
     } catch (err: any) {
-      setActionError(err.message || t('events.controls.actionFailed'))
+      setActionError(friendlyErrorMessage(err, t('events.controls.actionFailed')))
     } finally {
       setBusy(null)
     }
@@ -92,7 +93,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
         eventId: event.id,
       }).catch(() => {})
     } catch (err: any) {
-      setActionError(err.message || t('events.controls.resetFailed'))
+      setActionError(friendlyErrorMessage(err, t('events.controls.resetFailed')))
     } finally {
       setBusy(null)
     }
@@ -143,7 +144,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
       await deleteEvent(event.id, admin?.email ?? null, admin?.graphMemberId || admin?.userId || null)
       navigate('/app/events?view=past', { replace: true })
     } catch (err: any) {
-      setActionError(err.message || t('events.controls.deleteFailed'))
+      setActionError(friendlyErrorMessage(err, t('events.controls.deleteFailed')))
     } finally {
       setBusy(null)
     }
@@ -309,7 +310,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
               type='text'
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder={t('events.controls.deletePlaceholder')}
+              autoCapitalize='characters' enterKeyHint='done' placeholder={t('events.controls.deletePlaceholder')}
               autoComplete='off'
               className='my-3'
             />

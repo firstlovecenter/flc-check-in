@@ -12,8 +12,9 @@ import { cn } from '../../lib/utils'
 import { getEvent, updateEvent } from '../../utils/supabaseCheckins'
 import { allowedRolesForScope } from '../../utils/membersApi'
 import type { CheckinEventRow, GeofenceInput } from '../../types/app'
+import { friendlyErrorMessage } from '../../utils/network'
 
-const ALL_METHODS = ['QR', 'PIN', 'MANUAL']
+const ALL_METHODS = ['QR', 'PIN', 'BIOMETRIC', 'MANUAL']
 
 // Fields that we refuse to change while the event is ACTIVE — they would
 // silently affect ongoing check-ins. Edit them only when PAUSED or ENDED.
@@ -70,7 +71,7 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
             : { type: 'polygon', polygon: evt.geofence_polygon || [] }
         )
       } catch (err: any) {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(friendlyErrorMessage(err))
       }
     })()
     return () => { cancelled = true }
@@ -131,7 +132,7 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     } catch (err: any) {
-      setError(err.message || t('editEvent.errors.saveFailed'))
+      setError(friendlyErrorMessage(err, t('editEvent.errors.saveFailed')))
     } finally {
       setSaving(false)
     }
@@ -170,7 +171,7 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
         </Field>
         <Field label={t('createEvent.fields.venue')}>
           <input type='text' value={venueName} onChange={(e) => setVenueName(e.target.value)}
-            placeholder={t('createEvent.fields.venuePlaceholder')}
+            autoCapitalize='words' enterKeyHint='done' placeholder={t('createEvent.fields.venuePlaceholder')}
             className='input-field' />
         </Field>
         <Field label={t('editEvent.churchReadOnly')}>
@@ -223,10 +224,13 @@ export default function EventEditForm({ eventId }: { eventId: string }) {
               active={methods.includes(m)}
               disabled={locked('allowed_check_in_methods') || isEnded}
               onClick={() => toggleArr(setMethods, methods, m)}>
-              {m}
+              {t(`common.method.${m}`)}
             </Pill>
           ))}
         </div>
+        {methods.includes('BIOMETRIC') && (
+          <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.biometricHint')}</p>
+        )}
         {methods.includes('PIN') && (
           <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.pinRotates')}</p>
         )}

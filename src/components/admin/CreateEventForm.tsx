@@ -19,10 +19,11 @@ import { cn } from '../../lib/utils'
 import { useChurchFocus } from '../../contexts/ChurchFocusContext'
 import { getAllSavedVenues, type SavedVenue } from '../../data/venues'
 import { ProgressMorphButton, SquashToggle } from '../ui/MicroInteractions'
+import { friendlyErrorMessage } from '../../utils/network'
 
 interface AdminScope { level: string; id: string; name: string }
 
-const ALL_METHODS = ['QR', 'PIN', 'MANUAL']
+const ALL_METHODS = ['QR', 'PIN', 'BIOMETRIC', 'MANUAL']
 
 export default function CreateEventForm() {
   const { t } = useTranslation()
@@ -105,7 +106,7 @@ export default function CreateEventForm() {
           setScopeId(`${defaultScope.level}:${defaultScope.id}`)
         }
       } catch (err: any) {
-        if (!cancelled) setScopesError(err.message)
+        if (!cancelled) setScopesError(friendlyErrorMessage(err))
       } finally {
         if (!cancelled) setScopesLoading(false)
       }
@@ -359,7 +360,7 @@ export default function CreateEventForm() {
       await new Promise((r) => setTimeout(r, 320))
       navigate(`/admin/events/${firstEventId}`, { replace: true })
     } catch (err: any) {
-      setError(err.message || t('createEvent.errors.createFailed'))
+      setError(friendlyErrorMessage(err, t('createEvent.errors.createFailed')))
     } finally {
       setSubmitting(false)
       setSubmitProgress('')
@@ -395,23 +396,17 @@ export default function CreateEventForm() {
         ))}
       </div>
 
-      {error && (
-        <div className='rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-center text-sm text-destructive' role='alert'>
-          {error}
-        </div>
-      )}
-
       <fieldset disabled={step !== 0} className={cn('contents', step !== 0 && 'hidden')}>
       <Section title={t('createEvent.sections.event')}>
         <Field label={t('createEvent.fields.name')}>
           <input type='text' required value={name} onChange={(e) => setName(e.target.value)}
             className='input-field'
-            placeholder={t('createEvent.fields.namePlaceholder')} />
+            autoCapitalize='words' enterKeyHint='done' placeholder={t('createEvent.fields.namePlaceholder')} />
         </Field>
         <Field label={t('createEvent.fields.venue')}>
           <input type='text' value={venueName} onChange={(e) => setVenueName(e.target.value)}
             className='input-field'
-            placeholder={t('createEvent.fields.venuePlaceholder')} />
+            autoCapitalize='words' enterKeyHint='done' placeholder={t('createEvent.fields.venuePlaceholder')} />
           <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
             <span className='text-[11px] font-medium text-muted-foreground'>Saved locations:</span>
             {getAllSavedVenues().map((v: SavedVenue) => {
@@ -484,7 +479,7 @@ export default function CreateEventForm() {
                     type='text'
                     value={superSearch}
                     onChange={(e) => setSuperSearch(e.target.value)}
-                    placeholder={t('createEvent.churchSearchPlaceholder')}
+                    enterKeyHint='search' autoCapitalize='none' placeholder={t('createEvent.churchSearchPlaceholder')}
                     className='input-field'
                     autoComplete='off'
                   />
@@ -653,10 +648,13 @@ export default function CreateEventForm() {
         <div className='flex flex-wrap gap-2'>
           {ALL_METHODS.map((m) => (
             <Pill key={m} active={methods.includes(m)} onClick={() => toggleArr(setMethods, methods, m)}>
-              {m}
+              {t(`common.method.${m}`)}
             </Pill>
           ))}
         </div>
+        {methods.includes('BIOMETRIC') && (
+          <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.biometricHint')}</p>
+        )}
         {methods.includes('PIN') && (
           <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.pinRotates')}</p>
         )}
@@ -765,7 +763,12 @@ export default function CreateEventForm() {
       />
       </fieldset>
 
-      <div className='sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur-xl lg:bottom-4'>
+      <div className='sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur-xl lg:bottom-4'>
+        {error && (
+          <div className='w-full rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-center text-sm text-destructive' role='alert'>
+            {error}
+          </div>
+        )}
         {step > 0 && (
           <button type='button' onClick={() => { setError(null); setStep((current) => current - 1) }} className='btn-pill btn-secondary min-h-11 flex-1 px-4 font-semibold'>{t('common.back')}</button>
         )}

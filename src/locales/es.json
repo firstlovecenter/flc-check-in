@@ -160,6 +160,7 @@
     "method": {
       "QR": "QR",
       "PIN": "PIN",
+      "BIOMETRIC": "Biometría",
       "MANUAL": "MANUAL"
     },
     "pagination": {
@@ -366,12 +367,24 @@
       "wrongPin": "PIN incorrecto. {{count}} intentos restantes.",
       "deviceAlreadyUsed": "Este dispositivo ya fue usado por otro líder para este evento.",
       "notStarted": "El check-in aún no ha abierto.",
-      "wrongPinRetry": "PIN incorrecto. Escribe el código que aparece ahora en la pantalla del lugar."
+      "wrongPinRetry": "PIN incorrecto. Escribe el código que aparece ahora en la pantalla del lugar.",
+      "biometricExpired": "La confirmación tardó demasiado. Inténtalo de nuevo.",
+      "biometricFailed": "No se pudo verificar tu huella o rostro. Inténtalo de nuevo.",
+      "biometricOtherMember": "Este teléfono está registrado a nombre de otro miembro para el registro biométrico. Usa tu propio teléfono u otro método."
     },
     "recordingCheckIn": "Registrando tu check-in",
     "rotatingPin": {
       "label": "PIN",
       "rotatesIn": "· rota en {{seconds}}s"
+    },
+    "biometric": {
+      "hint": "Confirma que eres tú con la huella o el rostro registrados en este teléfono. Nunca salen de tu teléfono.",
+      "submit": "Registrarse con huella o rostro",
+      "promptTitle": "Confirma que eres tú",
+      "appOnly": "El registro con huella o rostro funciona en las aplicaciones FLC One y Hineni, no en el navegador. Usa otro método aquí o abre la aplicación.",
+      "notSetUp": "Este teléfono no tiene configurada una huella o un rostro seguros. Añádelos en los ajustes del teléfono o usa otro método.",
+      "unavailable": "Este teléfono no puede confirmar huellas o rostros con suficiente seguridad. Usa otro método.",
+      "needsInternet": "El registro con huella o rostro necesita conexión a internet."
     }
   },
   "empty": {
@@ -668,6 +681,7 @@
   },
   "profile": {
     "title": "Mi perfil",
+    "setup": "Configuración del perfil",
     "backHome": "Inicio",
     "loadError": "No se pudo cargar el perfil.",
     "cachedOnly": "— mostrando solo información en caché. {{error}}",
@@ -844,7 +858,8 @@
       "occurrences": "Número de ocurrencias",
       "starts": "Inicio",
       "venue": "Lugar / nombre del sitio",
-      "pinRotates": "El PIN se crea automáticamente y cambia cada 15 segundos. Aparece en la pantalla del lugar."
+      "pinRotates": "El PIN se crea automáticamente y cambia cada 15 segundos. Aparece en la pantalla del lugar.",
+      "biometricHint": "La biometría usa Face ID o la huella en el teléfono de cada persona, además de su ubicación. No demuestra que hayan visto la pantalla del lugar, como sí hacen el QR y el PIN."
     },
     "scope": {
       "churchScopes": "Alcances de iglesia",
@@ -986,7 +1001,7 @@
     }
   },
   "geofencePicker": {
-    "searchPlaceholder": "🔍 Buscar lugar, dirección o nombre de sitio",
+    "searchPlaceholder": "🔍 Busca un lugar o pega coordenadas",
     "searching": "Buscando…",
     "mode": {
       "circle": "Círculo",
@@ -1014,7 +1029,10 @@
       "unavailable": "Posición no disponible — sin señal GPS.",
       "timeout": "Tiempo de ubicación agotado.",
       "couldNotGet": "No se pudo obtener la ubicación"
-    }
+    },
+    "noResults": "No se encontraron lugares. Prueba con un punto de referencia cercano o pega las coordenadas de Google Maps (mantén pulsado el lugar para verlas).",
+    "searchUnavailable": "La búsqueda no está disponible ahora. Comprueba tu conexión a internet e inténtalo de nuevo.",
+    "pinnedLocation": "Ubicación marcada"
   },
   "reports": {
     "title": "Informes",
@@ -1242,5 +1260,22 @@
     "exportFailed": "Error al exportar",
     "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión.",
     "networkStruggling": "La red está fallando. Inténtalo de nuevo."
+  },
+  "biometricSetup": {
+    "appOnly": "Disponible en la aplicación Hineni de tu teléfono, no en el navegador",
+    "phoneNotReady": "Primero configura la huella o el rostro en los ajustes de este teléfono",
+    "checking": "Comprobando…",
+    "retry": "No se pudo comprobar este teléfono. Toca para reintentar",
+    "title": "Configurar el registro biométrico",
+    "body": "Regístrate con la huella o el rostro ya configurados en este teléfono, en los eventos que lo permitan. Nunca salen de tu teléfono.",
+    "setUp": "Configurar",
+    "notNow": "Ahora no",
+    "row": "Registro biométrico",
+    "ready": "Configurado en este teléfono",
+    "offer": "Regístrate con tu huella o rostro",
+    "otherMember": "Este teléfono ya está configurado para otro miembro.",
+    "replaces": "Esto reemplazará el teléfono que configuraste antes.",
+    "firstUse": "El registro biométrico aún no está configurado en este teléfono. Al registrarte ahora también quedará configurado.",
+    "failed": "No se pudo configurar el registro biométrico. Revisa tu conexión e inténtalo de nuevo."
   }
 }

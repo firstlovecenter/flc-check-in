@@ -7,6 +7,7 @@ import { Label } from '../components/ui/label'
 import { Input } from '../components/ui/input'
 import { Button } from '../components/ui/button'
 import { cn } from '../lib/utils'
+import { friendlyErrorMessage } from '../utils/network'
 
 function ArrowLeftIcon() {
   return (
@@ -58,7 +59,7 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(email)
       setSent(true)
     } catch (err: any) {
-      setError(err.message || t('common.somethingWrong'))
+      setError(friendlyErrorMessage(err, t('common.somethingWrong')))
     } finally {
       setLoading(false)
     }
@@ -81,15 +82,6 @@ export default function ForgotPasswordScreen() {
         </p>
       </div>
 
-      {error && (
-        <div
-          role='alert'
-          className='mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
-        >
-          {error}
-        </div>
-      )}
-
       {sent && (
         <div
           role='status'
@@ -108,6 +100,9 @@ export default function ForgotPasswordScreen() {
             type='email'
             autoComplete='email'
             inputMode='email'
+            enterKeyHint='send'
+            autoCapitalize='none'
+            autoCorrect='off'
             placeholder={t('auth.signIn.emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -115,6 +110,15 @@ export default function ForgotPasswordScreen() {
             disabled={loading || sent}
           />
         </div>
+
+        {error && (
+          <div
+            role='alert'
+            className='rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
+          >
+            {error}
+          </div>
+        )}
 
         <Button
           type='submit'

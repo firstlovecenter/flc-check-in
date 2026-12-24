@@ -18,6 +18,7 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import type { CheckinEventRow } from '../types/app'
 import { getCurrentUser } from '../utils/auth'
 import { useTheme } from '../hooks/useTheme'
+import { friendlyErrorMessage } from '../utils/network'
 
 const EVENTS_PAGE_SIZE = 5
 type QRState =
@@ -68,7 +69,7 @@ export default function QRDisplayScreen() {
         setState({ status: 'ok', events })
         if (events.length === 1) setSelected(events[0])
       } catch (err: any) {
-        if (!cancelled) setState({ status: 'error', error: err.message })
+        if (!cancelled) setState({ status: 'error', error: friendlyErrorMessage(err) })
       }
     })()
     return () => { cancelled = true }

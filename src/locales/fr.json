@@ -160,6 +160,7 @@
     "method": {
       "QR": "QR",
       "PIN": "PIN",
+      "BIOMETRIC": "Biométrie",
       "MANUAL": "MANUAL"
     },
     "pagination": {
@@ -372,12 +373,24 @@
       "wrongPin": "PIN incorrect. {{count}} tentatives restantes.",
       "deviceAlreadyUsed": "Cet appareil a déjà été utilisé par un autre leader pour cet événement.",
       "notStarted": "Le check-in n'est pas encore ouvert.",
-      "wrongPinRetry": "PIN incorrect. Saisissez le code affiché actuellement à l'écran du lieu."
+      "wrongPinRetry": "PIN incorrect. Saisissez le code affiché actuellement à l'écran du lieu.",
+      "biometricExpired": "La confirmation a pris trop de temps. Veuillez réessayer.",
+      "biometricFailed": "Votre empreinte ou votre visage n'a pas pu être vérifié. Veuillez réessayer.",
+      "biometricOtherMember": "Ce téléphone est enregistré au nom d'un autre membre pour l'enregistrement biométrique. Utilisez votre propre téléphone ou une autre méthode."
     },
     "recordingCheckIn": "Enregistrement de votre check-in",
     "rotatingPin": {
       "label": "PIN",
       "rotatesIn": "· rotation dans {{seconds}}s"
+    },
+    "biometric": {
+      "hint": "Confirmez votre identité avec l'empreinte ou le visage enregistrés sur ce téléphone. Ils ne quittent jamais votre téléphone.",
+      "submit": "S'enregistrer par empreinte ou visage",
+      "promptTitle": "Confirmez votre identité",
+      "appOnly": "L'enregistrement par empreinte ou visage fonctionne dans les applications FLC One et Hineni, pas dans un navigateur. Utilisez une autre méthode ici ou ouvrez l'application.",
+      "notSetUp": "Aucune empreinte ni aucun visage sécurisé n'est configuré sur ce téléphone. Ajoutez-en dans les réglages du téléphone ou utilisez une autre méthode.",
+      "unavailable": "Ce téléphone ne peut pas confirmer les empreintes ou les visages de façon assez sûre. Utilisez une autre méthode.",
+      "needsInternet": "L'enregistrement par empreinte ou visage nécessite une connexion internet."
     }
   },
   "empty": {
@@ -674,6 +687,7 @@
   },
   "profile": {
     "title": "Mon profil",
+    "setup": "Configuration du profil",
     "backHome": "Accueil",
     "loadError": "Impossible de charger le profil.",
     "cachedOnly": "— affichage des informations en cache uniquement. {{error}}",
@@ -850,7 +864,8 @@
       "occurrences": "Nombre d'occurrences",
       "starts": "Début",
       "venue": "Lieu / nom du site",
-      "pinRotates": "Le PIN est créé automatiquement et change toutes les 15 secondes. Il s'affiche sur l'écran du lieu."
+      "pinRotates": "Le PIN est créé automatiquement et change toutes les 15 secondes. Il s'affiche sur l'écran du lieu.",
+      "biometricHint": "La biométrie utilise Face ID ou l'empreinte sur le téléphone de chaque personne, ainsi que sa position. Elle ne prouve pas que la personne a vu l'écran du lieu, contrairement au QR et au PIN."
     },
     "scope": {
       "churchScopes": "Périmètres d'église",
@@ -992,7 +1007,7 @@
     }
   },
   "geofencePicker": {
-    "searchPlaceholder": "🔍 Rechercher un lieu, adresse ou nom de site",
+    "searchPlaceholder": "🔍 Rechercher un lieu ou coller des coordonnées",
     "searching": "Recherche…",
     "mode": {
       "circle": "Cercle",
@@ -1020,7 +1035,10 @@
       "unavailable": "Position indisponible — pas de signal GPS.",
       "timeout": "Délai de localisation dépassé.",
       "couldNotGet": "Impossible d'obtenir la position"
-    }
+    },
+    "noResults": "Aucun lieu trouvé. Essayez un point de repère proche ou collez les coordonnées de Google Maps (appuyez longuement sur le lieu pour les voir).",
+    "searchUnavailable": "La recherche n'est pas disponible pour le moment. Vérifiez votre connexion internet et réessayez.",
+    "pinnedLocation": "Position épinglée"
   },
   "reports": {
     "title": "Rapports",
@@ -1248,5 +1266,22 @@
     "exportFailed": "Échec de l'export",
     "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
     "networkStruggling": "Le réseau a du mal. Veuillez réessayer."
+  },
+  "biometricSetup": {
+    "appOnly": "Disponible dans l'application Hineni de votre téléphone, pas dans un navigateur",
+    "phoneNotReady": "Configurez d'abord l'empreinte ou le visage dans les réglages de ce téléphone",
+    "checking": "Vérification…",
+    "retry": "Impossible de vérifier ce téléphone. Touchez pour réessayer",
+    "title": "Configurer l'enregistrement biométrique",
+    "body": "Enregistrez-vous avec l'empreinte ou le visage déjà configurés sur ce téléphone, aux événements qui l'autorisent. Ils ne quittent jamais votre téléphone.",
+    "setUp": "Configurer",
+    "notNow": "Plus tard",
+    "row": "Enregistrement biométrique",
+    "ready": "Configuré sur ce téléphone",
+    "offer": "Enregistrez-vous par empreinte ou visage",
+    "otherMember": "Ce téléphone est déjà configuré pour un autre membre.",
+    "replaces": "Ceci remplacera le téléphone configuré auparavant.",
+    "firstUse": "L'enregistrement biométrique n'est pas encore configuré sur ce téléphone. Vous enregistrer maintenant le configurera aussi.",
+    "failed": "L'enregistrement biométrique n'a pas pu être configuré. Vérifiez votre connexion et réessayez."
   }
 }

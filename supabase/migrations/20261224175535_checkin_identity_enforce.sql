@@ -1,6 +1,6 @@
--- DRAFT 049: Bind check-ins to the signed-in caller, stage 2 of 2 (enforce).
+-- 049: Bind check-ins to the signed-in caller, stage 2 of 2 (enforce).
 --
--- NOT APPLIED. Requires 048 and 053_pin_lockout_and_event_expiry.
+-- Applied to production 2026-12-24. Rollback: supabase/rollbacks/20261224175535_checkin_identity_enforce.down.sql
 --
 -- APPLY ONLY WHEN ALL OF THESE ARE TRUE, or real people are locked out:
 --   1. Token exchange is on in every client (web, Capacitor, iOS), and its
@@ -12,7 +12,6 @@
 --      entry) and `identity_mismatch` (ask the user to sign in again).
 --   4. Postgres logs show no unexplained `checkin_identity` lines from 048.
 --
--- Rollback: 049_checkin_identity_enforce.down.sql
 
 do $$
 begin

@@ -27,7 +27,7 @@ import { friendlyErrorMessage } from '../utils/network'
 import { SCOPE_LEVELS } from '../types/app'
 import type { ViewerCaps } from '../utils/eventCaps'
 import type { AppUser, CheckinEventRow } from '../types/app'
-import { capsForEntry, loadEventEntryState } from '../utils/eventEntryGate'
+import { capsForEntry, loadEventRole } from '../utils/eventEntryGate'
 import { useChurchFocus } from '../contexts/ChurchFocusContext'
 
 // ─── Module-level SWR cache ──────────────────────────────────────────────
@@ -287,16 +287,18 @@ export function useEventEligibility(
   const [records, setRecords]         = useState<any[]>([])
   const [error, setError]             = useState<string | null>(null)
   const [initialLoading, setInitialLoading] = useState(true)
-  // The role the viewer is acting as. Screens that don't pass capsOverride
-  // (members list, breakdown, report, manual check-in log) get their caps from
-  // the same server entry gate as the dashboard, for this hat.
-  const { focusedHat } = useChurchFocus()
+  // Screens that don't pass capsOverride (members list, breakdown, report,
+  // manual check-in log) resolve the viewer's role for this event the same way
+  // the dashboard does: the one picked on the event, else their best.
+  const { focusedHat, availableHats, eventHatKeys } = useChurchFocus()
+  const chosenKey = eventId ? eventHatKeys[eventId] : undefined
+  const rolesKey = chosenKey ?? availableHats.map((h) => h.key).join()
 
   // ── Initial eligibility load ────────────────────────────────────────────
   useEffect(() => {
     if (!eventId || !user) return
     let cancelled = false
-    const cacheKey = `${eventId}:${user.userId || user.email}:${focusedHat?.key ?? 'all'}`
+    const cacheKey = `${eventId}:${user.userId || user.email}:${rolesKey || 'none'}`
 
     // When refreshKey increases, drop the cached entry so the load below
     // hits the network even if the previous entry is still fresh.
@@ -428,9 +430,9 @@ export function useEventEligibility(
         let gateCaps: ViewerCaps | null = null
         if (!capsOverride) {
           try {
-            const entry = await loadEventEntryState(eventId, user, focusedHat)
+            const { hat, entry } = await loadEventRole(eventId, user, { hats: availableHats, focusedHat, chosenKey })
             if (cancelled) return
-            if (entry.found) gateCaps = capsForEntry(user, focusedHat, entry)
+            if (entry.found) gateCaps = capsForEntry(user, hat, entry)
           } catch { /* fall through to the JWT-only fallback */ }
         }
 
@@ -503,7 +505,7 @@ export function useEventEligibility(
     })()
 
     return () => { cancelled = true }
-  }, [eventId, user?.userId, user?.email, refreshKey, loadRecords, capsOverride, focusedHat?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [eventId, user?.userId, user?.email, refreshKey, loadRecords, capsOverride, rolesKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Optional poll: cheaply refresh records + event status only ────────
   // The expensive eligibility pipeline above is NOT re-run on every tick.

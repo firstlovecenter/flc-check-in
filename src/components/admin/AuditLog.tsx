@@ -10,6 +10,7 @@ import { listAuditLogForEvent } from '../../utils/supabaseCheckins'
 import { useEventEligibility } from '../../hooks/useEventEligibility'
 import { useRefreshSignal } from '../../hooks/useRefreshSignal'
 import { getCurrentUser } from '../../utils/auth'
+import { friendlyErrorMessage } from '../../utils/network'
 
 export default function AuditLog({ eventId }: { eventId: string }) {
   const { t } = useTranslation()
@@ -26,7 +27,7 @@ export default function AuditLog({ eventId }: { eventId: string }) {
     setLoading(true)
     listAuditLogForEvent(eventId)
       .then((all) => setEntries(all.filter((e) => e.action === 'checkin.manual')))
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(friendlyErrorMessage(err)))
       .finally(() => setLoading(false))
   }, [eventId, refreshKey])
 

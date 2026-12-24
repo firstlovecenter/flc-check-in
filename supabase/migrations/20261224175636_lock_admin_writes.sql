@@ -1,6 +1,6 @@
--- DRAFT 051: Only the right people can change events, rosters and profiles.
+-- 051: Only the right people can change events, rosters and profiles.
 --
--- NOT APPLIED. Requires 050.
+-- Applied to production 2026-12-24. Rollback: supabase/rollbacks/20261224175636_lock_admin_writes.down.sql
 --
 -- APPLY ONLY WHEN:
 --   1. Web and iOS builds that call sync_own_profile are released.
@@ -12,7 +12,6 @@
 -- old create_checkin_event overload that exists only in production). A guard on
 -- the table covers all of them, including any added later.
 --
--- Rollback: 051_lock_admin_writes.down.sql
 
 do $$
 begin

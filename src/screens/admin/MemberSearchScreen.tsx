@@ -16,6 +16,7 @@ import {
   listSpecialGroups, addMembersToSpecialGroup,
   type SpecialGroup,
 } from '../../utils/supabaseCheckins'
+import { friendlyErrorMessage } from '../../utils/network'
 
 const PAGE_SIZE = 50
 
@@ -81,7 +82,7 @@ function MemberSearch() {
         setMembers((prev) => (page === 0 ? data : [...prev, ...data]))
         setTotal(count)
       })
-      .catch((err) => { if (!cancelled) setError(err.message) })
+      .catch((err) => { if (!cancelled) setError(friendlyErrorMessage(err)) })
       .finally(() => {
         if (!cancelled) { setLoading(false); setLoadingMore(false) }
       })
@@ -95,7 +96,7 @@ function MemberSearch() {
     setError(null)
     searchMemberProfiles(debouncedQuery.trim(), 100)
       .then((data) => { if (!cancelled) setSearchResults(data) })
-      .catch((err: any) => { if (!cancelled) setError(err.message || t('members.searchFailed')) })
+      .catch((err: any) => { if (!cancelled) setError(friendlyErrorMessage(err, t('members.searchFailed'))) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [debouncedQuery, isSearchMode])
@@ -131,7 +132,7 @@ function MemberSearch() {
         setAddedGroupId(null)
       }, 800)
     } catch (err: any) {
-      setAddError(err.message || t('members.addToGroupFailed'))
+      setAddError(friendlyErrorMessage(err, t('members.addToGroupFailed')))
     } finally {
       setAdding(false)
     }
@@ -154,6 +155,10 @@ function MemberSearch() {
         )}
         <input
           type='search'
+          enterKeyHint='search'
+          autoCapitalize='none'
+          autoCorrect='off'
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('members.search.placeholder')}

@@ -34,6 +34,23 @@ Computed in `src/hooks/useEventEligibility.ts` — cached per event/user.
 | `canManuallyCheckIn` | Admin + on-site manual check-in (not leader-self) |
 | `viewerScope` | `{ level, id, name }` for non-admin leaders |
 
+### Which role is used on an event
+
+Someone with several roles does not have to switch first. `pickEventRole` (`src/utils/eventEntryGate.ts`,
+`EventRole.swift`, `EventRole.kt`) chooses, per event:
+
+1. a role that sees the whole event over one that sees only its own section;
+2. then one that can manage it, then one whose place in the tree is proven;
+3. then the highest church, then admin before leader.
+
+- A role elsewhere in the church never counts. The server marks every role `descendant` for a person who is on
+  the roster themselves, so when no role sees the whole event the apps check the church tree
+  (`get_ancestor_scopes`) before letting a higher role win.
+- Picking another role on the event page applies to that event only, until the app restarts or the user
+  signs out. It does not change Church in Focus on Home, which still filters the event lists.
+- Special groups keep the role in focus: every role sees the same thing there.
+- People who can manage an event open on the dashboard, not on check-in; "Check in now" is its first button.
+
 **Redirects:**
 
 - Lowest allowed role in event → straight to `/checkin/:id` (no empty dashboard).

@@ -7,6 +7,7 @@ import { Label } from '../components/ui/label'
 import { Input } from '../components/ui/input'
 import { Button } from '../components/ui/button'
 import { cn } from '../lib/utils'
+import { friendlyErrorMessage } from '../utils/network'
 
 function ArrowLeftIcon() {
   return (
@@ -103,7 +104,7 @@ export default function ResetPasswordScreen() {
       await confirmPasswordReset(token, password)
       navigate('/?reset=success')
     } catch (err: any) {
-      setError(err.message || t('auth.resetPassword.resetFailed'))
+      setError(friendlyErrorMessage(err, t('auth.resetPassword.resetFailed')))
     } finally {
       setLoading(false)
     }
@@ -126,15 +127,6 @@ export default function ResetPasswordScreen() {
         </p>
       </div>
 
-      {error && (
-        <div
-          role='alert'
-          className='mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
-        >
-          {error}
-        </div>
-      )}
-
       <form onSubmit={handleSubmit} className='space-y-4'>
         <div className='space-y-1.5'>
           <Label htmlFor='reset-password'>{t('auth.resetPassword.newPasswordLabel')}</Label>
@@ -143,6 +135,8 @@ export default function ResetPasswordScreen() {
               id='reset-password'
               type={showPassword ? 'text' : 'password'}
               autoComplete='new-password'
+              enterKeyHint='next'
+              autoCapitalize='none'
               placeholder={t('auth.resetPassword.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -168,6 +162,8 @@ export default function ResetPasswordScreen() {
             <Input
               id='reset-confirm'
               type={showConfirm ? 'text' : 'password'}
+              enterKeyHint='go'
+              autoCapitalize='none'
               autoComplete='new-password'
               placeholder={t('auth.resetPassword.confirmPlaceholder')}
               value={confirm}
@@ -187,6 +183,15 @@ export default function ResetPasswordScreen() {
             </button>
           </div>
         </div>
+
+        {error && (
+          <div
+            role='alert'
+            className='rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive'
+          >
+            {error}
+          </div>
+        )}
 
         <Button
           type='submit'

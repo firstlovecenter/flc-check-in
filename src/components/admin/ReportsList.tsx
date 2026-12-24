@@ -26,6 +26,7 @@ import { Label } from '../ui/label'
 import { Select } from '../ui/select'
 import { EmptyState } from '../layout/EmptyState'
 import { Input } from '../ui/input'
+import { friendlyErrorMessage } from '../../utils/network'
 
 type ExportOptions = {
   includeSummary: boolean
@@ -33,7 +34,7 @@ type ExportOptions = {
   includePresentList: boolean
   includeAbsenteeList: boolean
   statusFilter: 'all' | 'present' | 'absent'
-  methodFilter: 'all' | 'QR' | 'PIN' | 'MANUAL'
+  methodFilter: 'all' | 'QR' | 'PIN' | 'BIOMETRIC' | 'MANUAL'
   geoFilter: 'all' | 'verified_only' | 'unverified_only'
   unitContains: string
 }
@@ -165,7 +166,7 @@ export default function ReportsList() {
         const evs = await listEventsForAdminScopes(scopes, { user })
         if (!cancelled) setEvents(evs)
       } catch (err: any) {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(friendlyErrorMessage(err))
       }
     })()
     return () => { cancelled = true }
@@ -372,7 +373,7 @@ export default function ReportsList() {
       URL.revokeObjectURL(url)
       setExportEventId(null)
     } catch (err: any) {
-      alert(err.message || t('reports.exportFailed'))
+      alert(friendlyErrorMessage(err, t('reports.exportFailed')))
     } finally {
       setIsExporting(false)
     }
@@ -408,6 +409,10 @@ export default function ReportsList() {
       <PageMain className='flex flex-col gap-3'>
         <input
           type='search'
+          enterKeyHint='search'
+          autoCapitalize='none'
+          autoCorrect='off'
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('reports.searchPlaceholder')}
@@ -552,6 +557,7 @@ export default function ReportsList() {
               <option value='all'>{t('reports.criteria.all')}</option>
               <option value='QR'>{t('common.method.QR')}</option>
               <option value='PIN'>{t('common.method.PIN')}</option>
+              <option value='BIOMETRIC'>{t('common.method.BIOMETRIC')}</option>
               <option value='MANUAL'>{t('common.manual')}</option>
             </Select>
 
@@ -569,7 +575,7 @@ export default function ReportsList() {
             <Input
               value={exportOptions.unitContains}
               onChange={(e) => patchExportOptions({ unitContains: e.target.value })}
-              placeholder={t('reports.criteria.unitPlaceholder')}
+              autoCapitalize='words' enterKeyHint='done' placeholder={t('reports.criteria.unitPlaceholder')}
             />
           </div>
         </div>

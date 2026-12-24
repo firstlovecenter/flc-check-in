@@ -12,9 +12,10 @@
 // from the server (migration 036), and routing falls out of both.
 
 import type { AppUser } from '../types/app'
+import { SCOPE_LEVELS } from '../types/app'
 import type { RoleScope } from './roleScopes'
 import { capsFor, routeForCaps, type ScopeRelation, type ViewerCaps } from './eventCaps'
-import { getEventEntryState } from './supabaseCheckins'
+import { getChurchAncestorIds, getEventEntryState, getEventScopes } from './supabaseCheckins'
 
 export type { EventEntryRoute } from './eventCaps'
 
@@ -131,4 +132,101 @@ export async function loadEventEntryState(
     hatId: hat?.id ?? null,
   })
   return normalizeEventEntryState(data)
+}
+
+/** One of the viewer's roles, and what the server says about it on one event. */
+export interface EventRole {
+  hat: RoleScope | null
+  entry: EventEntryState
+  /** The role's church is proven to sit inside one of the event's churches.
+   *  Only looked up when it could change the choice. */
+  inside?: boolean
+}
+
+/**
+ * The role a viewer acts under on one event unless they pick another there.
+ *
+ * Seeing the whole event comes first, so someone who leads a bacenta and also
+ * oversees the stream always gets the full report. Between roles that see the
+ * same amount: one that can manage the event, then the highest church, then
+ * admin before leader.
+ *
+ * `inside` matters because the server calls every role 'descendant' for a
+ * person who is on the roster themselves. Without it, a council role in another
+ * stream would outrank their bacenta here and show an empty report.
+ *
+ * Special groups have no place in the church tree, so every role sees the same
+ * thing and the role in focus is kept.
+ */
+export function pickEventRole<T extends EventRole>(
+  user: AppUser,
+  options: T[],
+  focusedKey?: string | null,
+): T | undefined {
+  const current = options.find((o) => o.hat && o.hat.key === focusedKey) ?? options[0]
+  if (!current || current.entry.scopeLevel === 'special_group') return current
+
+  const rank = (o: T): number[] | null => {
+    const caps = capsForEntry(user, o.hat, o.entry)
+    if (!caps.canView || !o.hat) return null
+    return [
+      Number(caps.canViewFullEvent),
+      Number(caps.canManage),
+      Number(o.entry.scopeRelationVerified),
+      Number(!!o.inside),
+      SCOPE_LEVELS.indexOf(o.hat.level),
+      Number(o.hat.source === 'admin'),
+    ]
+  }
+
+  let best = current
+  let bestRank = rank(current)
+  for (const option of options) {
+    const r = rank(option)
+    if (!r) continue
+    const diff = bestRank ? r.map((v, i) => v - bestRank![i]).find((d) => d !== 0) ?? 0 : 1
+    if (diff > 0) { best = option; bestRank = r }
+  }
+  return best
+}
+
+/** Resolves the role for an event: the one picked on that event, else the best. */
+export async function loadEventRole(
+  eventId: string,
+  user: AppUser,
+  roles: { hats: RoleScope[]; focusedHat: RoleScope | null; chosenKey?: string | null },
+): Promise<EventRole> {
+  const { hats, focusedHat, chosenKey } = roles
+  const chosen = hats.find((h) => h.key === chosenKey)
+  const only = chosen ?? (hats.length === 1 ? hats[0] : null)
+  if (only || !hats.length || user.isSuperAdmin || user.isSuperViewer) {
+    const hat = only ?? focusedHat ?? hats[hats.length - 1] ?? null
+    return { hat, entry: await loadEventEntryState(eventId, user, hat) }
+  }
+
+  // Leading and administering the same church is one question to the server.
+  const byChurch = new Map<string, Promise<EventEntryState>>()
+  const options = await Promise.all(hats.map(async (hat): Promise<EventRole> => {
+    const church = `${hat.level}:${hat.id}`
+    if (!byChurch.has(church)) byChurch.set(church, loadEventEntryState(eventId, user, hat))
+    return { hat, entry: await byChurch.get(church)! }
+  }))
+
+  const seesAll = options.some((o) => capsForEntry(user, o.hat, o.entry).canViewFullEvent)
+  const partial = options.filter((o) => o.entry.scopeRelation === 'descendant')
+  if (!seesAll && partial.length > 1) await markInside(eventId, partial)
+
+  return pickEventRole(user, options, focusedHat?.key)!
+}
+
+/** Best effort: without an answer the highest role still wins. */
+async function markInside(eventId: string, options: EventRole[]) {
+  try {
+    const scopes = await getEventScopes(eventId)
+    const eventChurches = new Set([options[0].entry.scopeChurchId, ...scopes.map((s) => s.id)])
+    await Promise.all(options.map(async (o) => {
+      const above = await getChurchAncestorIds(o.hat!.level, o.hat!.id)
+      o.inside = above.some((id) => eventChurches.has(id))
+    }))
+  } catch { /* see above */ }
 }

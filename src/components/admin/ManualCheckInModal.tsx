@@ -9,6 +9,7 @@ import { Label } from '../ui/label'
 import { Textarea } from '../ui/textarea'
 import { Button } from '../ui/button'
 import type { CheckinEventRow, MemberProfileRow, CheckinRecordRow, LatLng } from '../../types/app'
+import { friendlyErrorMessage } from '../../utils/network'
 
 interface Props {
   event: CheckinEventRow
@@ -45,7 +46,7 @@ export default function ManualCheckInModal({ event, member, onClose, onSuccess }
         }
         setPosition(pos)
       } catch (err: any) {
-        if (!cancelled) setError(err.message)
+        if (!cancelled) setError(friendlyErrorMessage(err))
       }
     })()
     return () => { cancelled = true }
@@ -93,7 +94,7 @@ export default function ManualCheckInModal({ event, member, onClose, onSuccess }
         onSuccess?.(result.record)
       } else setError(t(MANUAL_REASON_KEYS[result.reason] ?? 'checkin.manual.failed'))
     } catch (err: any) {
-      setError(err.message)
+      setError(friendlyErrorMessage(err))
     } finally {
       setSubmitting(false)
     }

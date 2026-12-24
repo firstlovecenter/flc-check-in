@@ -12,6 +12,7 @@ import {
   getMemberProfile, listEventsAttendedByMember,
 } from '../../utils/supabaseCheckins'
 import { getMemberById } from '../../utils/membersApi'
+import { friendlyErrorMessage } from '../../utils/network'
 
 type Status = 'loading' | 'ok' | 'error'
 
@@ -84,7 +85,7 @@ export default function MemberDetailScreen() {
       setEvents(evs || [])
       setStatus('ok')
     } catch (err: any) {
-      setError(err.message || t('profile.loadError'))
+      setError(friendlyErrorMessage(err, t('profile.loadError')))
       setStatus('error')
     }
   }

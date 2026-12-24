@@ -20,6 +20,7 @@ export default function PinEntry({ onSubmit, disabled = false, hint = null }) {
         inputMode='numeric'
         pattern='[0-9]*'
         autoComplete='one-time-code'
+        enterKeyHint='done'
         maxLength={6}
         value={pin}
         onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}

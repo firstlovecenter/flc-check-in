@@ -1,9 +1,9 @@
 # Hineni — database lockdown and large events
 
-048, 050 and 053 are **applied** (`supabase/migrations/`, 2026-12-24; rollbacks in
-`supabase/rollbacks/`). 049, 051 and 052 are **not applied** (`supabase/drafts/`).
+048–053 are all **applied** (`supabase/migrations/`, 2026-12-24; rollbacks in `supabase/rollbacks/`).
+To undo them, roll back in reverse order: 052, 051, then 049. After undoing 049, run section 2 of 053 again.
 
-## Who may do what once 048–053 are applied
+## Who may do what
 
 "Signed in" means the request carries a token from `flc-token-exchange`.
 
@@ -23,19 +23,16 @@ and the service role are exempt.
 
 Not covered: any signed-in person can still read every profile.
 
-## Rollout order
+## Clients that no longer work
 
-| Step | Apply when | What breaks if early |
-|---|---|---|
-| 048, 050, 053 | Done | — |
-| Release web and iOS | Next | — |
-| 049 | Identity log lines are clean for a full service | Clients without token exchange can't check in |
-| 051 | The new builds are out and token exchange is on everywhere | Admins on old builds can't change anything |
-| 052 | Old builds are retired, venue screens have links, token exchange is proven | Old builds can't open events; lists look empty to anyone without a token |
+Any build without token exchange (`VITE_USE_SUPABASE_TOKEN_EXCHANGE=1`; for iOS, `useSupabaseTokenExchange`)
+cannot check in, change anything or see member lists. Builds older than 2026-12-24 also can't open events
+or venue screens. Working versions: Hineni iOS and Android
+1.1.0, FLC One iOS 1.1.0, FLC One Android 1.2.0, and anything later.
 
 ## Large events
 
-Measured on a 4-core test machine with 15 database connections, a 5,000-person roster and drafts
+Measured on a 4-core test machine with 15 database connections, a 5,000-person roster and
 048–052 applied: 5,000 people opening and submitting took about 4 seconds, with none lost. One dashboard count
 took about 7 ms. Production is smaller (60 connections, about 1 GB of memory) and has **not** been load tested.
 

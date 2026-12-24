@@ -1,4 +1,4 @@
--- Rollback for draft 051: reopens the writes the app had before.
+-- Rollback for 051: reopens the writes the app had before.
 -- Deliberately not restored: the auth_* policies and `authenticated` write
 -- grants, which nothing used.
 drop trigger if exists checkin_events_guard on public.checkin_events;

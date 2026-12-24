@@ -1,4 +1,4 @@
--- Rollback for draft 049: reopens direct writes as 038 left them.
+-- Rollback for 049: reopens direct writes as 038 left them.
 -- THEN re-run section 2 of 053_pin_lockout_and_event_expiry, which
 -- restores the log-only submit_checkin. Until that is done, identity is still enforced.
 grant insert, update on public.checkin_records to anon, authenticated;

@@ -24,6 +24,7 @@ import { useEventEligibility } from '../../hooks/useEventEligibility'
 import { useRefreshSignal } from '../../hooks/useRefreshSignal'
 import { EmptyState } from '../layout/EmptyState'
 import { PaginationControls, useClientPagination } from '../PaginationControls'
+import { friendlyErrorMessage } from '../../utils/network'
 
 type Status = 'present' | 'absent' | 'all'
 const NAMES_PAGE_SIZE = 50
@@ -144,7 +145,7 @@ export default function EventMembers({ eventId }: { eventId: string }) {
 
   async function refresh() {
     try { setRecords(await listCheckedIn(eventId)) }
-    catch (err: any) { setError(err.message) }
+    catch (err: any) { setError(friendlyErrorMessage(err)) }
   }
 
   function exportCsv() {
@@ -231,6 +232,10 @@ export default function EventMembers({ eventId }: { eventId: string }) {
 
         <input
           type='search'
+          enterKeyHint='search'
+          autoCapitalize='none'
+          autoCorrect='off'
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('members.searchPlaceholder')}

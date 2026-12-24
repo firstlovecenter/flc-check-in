@@ -24,6 +24,11 @@ interface ChurchFocusValue {
   isMultiRole: boolean
   setFocusedHat: (hat: RoleScope | null) => void
 
+  /** Roles the user picked while on a particular event, by event id. They win
+   *  over the automatic choice there and never change `focusedHat`. */
+  eventHatKeys: Record<string, string>
+  setEventHat: (eventId: string, hat: RoleScope) => void
+
   /** Church-shaped view of the active hat, for the event-list SQL filter.
    *  Keeps listAllEvents' focusedScope contract unchanged. */
   focusedScope: ChurchRef | null
@@ -38,6 +43,8 @@ const ChurchFocusCtx = createContext<ChurchFocusValue>({
   availableHats: [],
   isMultiRole: false,
   setFocusedHat: () => {},
+  eventHatKeys: {},
+  setEventHat: () => {},
   focusedScope: null,
   availableScopes: [],
   isMultiScope: false,
@@ -132,6 +139,13 @@ export function ChurchFocusProvider({ children }: { children: ReactNode }) {
     } catch { /* quota / disabled storage */ }
   }, [storageKey])
 
+  const [eventHatKeys, setEventHatKeys] = useState<Record<string, string>>({})
+  const setEventHat = useCallback((eventId: string, hat: RoleScope) => {
+    setEventHatKeys((keys) => ({ ...keys, [eventId]: hat.key }))
+  }, [])
+  // The next person to sign in on this device starts from the defaults.
+  useEffect(() => { setEventHatKeys({}) }, [user?.userId])
+
   // ── Legacy church-shaped API, derived so existing callers keep working ────
   const availableScopes = useMemo<ChurchRef[]>(() => {
     const seen = new Set<string>()
@@ -156,12 +170,14 @@ export function ChurchFocusProvider({ children }: { children: ReactNode }) {
     availableHats,
     isMultiRole: isMultiRole(availableHats),
     setFocusedHat,
+    eventHatKeys,
+    setEventHat,
     focusedScope: hatToChurchRef(focusedHat),
     availableScopes,
     isMultiScope: availableScopes.length > 1,
     setFocusedScope,
   }), [
-    focusedHat, availableHats, setFocusedHat, availableScopes,
+    focusedHat, availableHats, setFocusedHat, eventHatKeys, setEventHat, availableScopes,
     setFocusedScope,
   ])
 

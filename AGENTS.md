@@ -16,7 +16,7 @@ This repository is **Hineni**, the mobile-first **FLC Check-In** PWA — not the
 | [kb/hineni/05-check-in-methods.md](kb/hineni/05-check-in-methods.md) | QR, PIN, manual, fraud |
 | [kb/hineni/06-data-and-apis.md](kb/hineni/06-data-and-apis.md) | Supabase, GraphQL member API, key files |
 | [kb/hineni/07-design-system.md](kb/hineni/07-design-system.md) | Tokens, UI kit, DESIGN-new mapping |
-| [kb/hineni/11-lockdown-and-capacity.md](kb/hineni/11-lockdown-and-capacity.md) | Who may write what (drafts 048–052), rollout order, large events |
+| [kb/hineni/11-lockdown-and-capacity.md](kb/hineni/11-lockdown-and-capacity.md) | Who may write what (048–053), clients that no longer work, large events |
 | [kb/hineni/08-test-accounts.md](kb/hineni/08-test-accounts.md) | Dev logins for Hineni E2E |
 
 ## Church structure & roles (same as FL Admin Portal)

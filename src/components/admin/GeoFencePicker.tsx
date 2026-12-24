@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, LayersControl, Circle, Polygon, Marker, useMap
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { loadGoogleMaps } from '../../utils/googleMaps'
+import { MIN_PLACE_QUERY, parseCoordinates, searchPlaces } from '../../utils/placeSearch'
 
 // Google Places is optional and paid. Once it refuses (billing off, key
 // restricted, API disabled) or fails to load, stop asking for the rest of the
@@ -129,6 +130,7 @@ export default function GeoFencePicker({ value, onChange, onVenueNameSelect, cur
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [searching, setSearching] = useState(false)
+  const [searchMessage, setSearchMessage] = useState<string | null>(null)
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteVenueIds())
   const [customVenues, setCustomVenues] = useState<SavedVenue[]>(() => loadCustomVenues())
   const [showSavePrompt, setShowSavePrompt] = useState(false)
@@ -188,54 +190,42 @@ export default function GeoFencePicker({ value, onChange, onVenueNameSelect, cur
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, center[0], center[1], radius, polygon])
 
-  // Debounced place search.
-  //   - Google Places Autocomplete when VITE_GOOGLE_MAPS_API_KEY is set
-  //     (best Ghana coverage — indexes churches, businesses, fuzzy matching).
-  //   - Nominatim (free OSM) when there is no key, OR when Google refuses or
-  //     fails. Google is a paid API: with billing off it answers REQUEST_DENIED
-  //     (BillingNotEnabledMapError), and search used to silently return nothing
-  //     instead of falling back — venue search simply looked broken.
+  // Debounced place search; a new keystroke cancels the previous one. Google
+  // Places when its key works, otherwise OpenStreetMap (utils/placeSearch.ts).
   useEffect(() => {
     const q = searchQuery.trim()
-    if (q.length < 3) { setSearchResults([]); return }
+    setSearchMessage(null)
+    if (q.length < MIN_PLACE_QUERY) { setSearchResults([]); setSearching(false); return }
+    const pasted = parseCoordinates(q)
+    if (pasted) {
+      setSearchResults([{
+        primary: t('geofencePicker.pinnedLocation'), secondary: `${pasted.lat}, ${pasted.lng}`,
+        lat: String(pasted.lat), lon: String(pasted.lng),
+      }])
+      setSearching(false)
+      return
+    }
+    const request = new AbortController()
     const timer = setTimeout(async () => {
       setSearching(true)
       try {
-        const googleResults = googlePlacesUsable() ? await searchGooglePlaces(q, placesSessionRef) : null
-        if (googleResults) {
-          setSearchResults(googleResults)
-        } else {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=8&addressdetails=1&countrycodes=gh`,
-            { headers: { 'Accept-Language': 'en' } },
-          )
-          const data = await res.json()
-          const list = Array.isArray(data) && data.length > 0
-            ? data
-            : await fetch(
-                `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=8&addressdetails=1`,
-                { headers: { 'Accept-Language': 'en' } },
-              ).then((r) => r.json())
-          setSearchResults(
-            (Array.isArray(list) ? list : []).map((r: any) => {
-              const parts = (r.display_name || '').split(',').map((s: string) => s.trim())
-              return {
-                primary: parts[0] || r.display_name,
-                secondary: parts.slice(1, 4).join(', '),
-                lat: String(r.lat),
-                lon: String(r.lon),
-              }
-            }),
-          )
-        }
-      } catch (err) {
-        console.error('[GeoFencePicker] search error:', err)
+        const results = (googlePlacesUsable() ? await searchGooglePlaces(q, placesSessionRef) : null)
+          ?? (await searchPlaces(q, { lat: center[0], lng: center[1] }, request.signal)).map((p) => ({
+            primary: p.name, secondary: p.address, lat: String(p.lat), lon: String(p.lng),
+          }))
+        if (request.signal.aborted) return
+        setSearchResults(results)
+        if (results.length === 0) setSearchMessage(t('geofencePicker.noResults'))
+      } catch {
+        if (request.signal.aborted) return
         setSearchResults([])
-      } finally {
-        setSearching(false)
+        setSearchMessage(t('geofencePicker.searchUnavailable'))
       }
+      setSearching(false)
     }, 400)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); request.abort() }
+    // The map centre only ranks results; moving the map must not search again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery])
 
   const [gpsBusy, setGpsBusy] = useState(false)
@@ -381,6 +371,7 @@ export default function GeoFencePicker({ value, onChange, onVenueNameSelect, cur
           </div>
         )}
       </div>
+      {searchMessage && <p className='m-0 text-xs text-muted-foreground' role='status'>{searchMessage}</p>}
 
       <div className='flex items-center gap-2 flex-wrap'>
         <TabPillGlide<'circle' | 'polygon'>
@@ -429,6 +420,9 @@ export default function GeoFencePicker({ value, onChange, onVenueNameSelect, cur
               value={saveVenueTitle}
               onChange={(e) => setSaveVenueTitle(e.target.value)}
               placeholder='Location name (e.g. East Legon Hall)'
+              autoCapitalize='words'
+              enterKeyHint='done'
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSaveCurrentVenue() } }}
               className='input-field min-h-9 flex-1 py-1.5 text-xs'
             />
             <button

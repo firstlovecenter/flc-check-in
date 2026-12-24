@@ -1,7 +1,7 @@
 # Hineni — check-in methods
 
-Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `MANUAL`.
-(`FACE_ID` was removed from the apps; the database still accepts the old value.)
+Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `BIOMETRIC` | `MANUAL`.
+(`FACE_ID` was the old face-recognition method. It was removed from the apps; the database still accepts the old value.)
 
 Server validation lives in Supabase RPCs (`submit_checkin`, etc.); client checks are UX only
 except crypto generation.
@@ -19,6 +19,25 @@ except crypto generation.
 - Only callers with an exchanged token are counted, so nobody can lock out someone else.
 - **Unlock PIN entry** on the event page clears lockouts. It does not change the PIN, which rotates by itself.
 
+## Biometric (Face ID, Touch ID, fingerprint)
+
+Migration `20261224194938_biometric_checkin` and the `biometric-checkin` edge function, live since 2026-12-24.
+Works in the apps only, not in a browser.
+
+- The phone matches the face or finger. A match unlocks a private key in its secure chip, which signs
+  a one-time code. The edge function verifies the signature, then the normal `submit_checkin` rules apply.
+  No face or fingerprint data leaves the phone; the server keeps public keys in `biometric_keys`.
+- **Setup is optional.** After sign-in the apps offer it once on phones that can do it. **Not now** lasts until
+  the person signs out; Profile → **Profile Setup** → **Biometric check-in** sets it up later.
+- Someone who skipped it can still use the method: their first biometric check-in also sets up the phone.
+  So setup is only required at events that allow nothing else.
+- One active phone per member and one member per phone. Setting up a new phone replaces the old one.
+  Changing the faces or fingers saved on the phone makes a new key, registered at the next check-in.
+- Setup trusts whoever is signed in. It proves the same phone and its owner's face or finger, not that the
+  person at setup was the member.
+- Location is GPS only: unlike QR and PIN, it doesn't prove the person saw the venue screen.
+- Android needs a strong (class 3) sensor. Many Android face unlocks are weaker, so those phones use the fingerprint.
+
 ## Venue screens
 
 - A venue screen, an event manager and an on-site attendee get about two minutes of ready-made codes
@@ -31,9 +50,9 @@ except crypto generation.
 - `FullReport` defaulted tab — admin on-site, reason required, audit logged.
 - Same geofence rules as leaders.
 - Clients call `submit_manual_checkin` (048, applied), which checks admin scope, geofence and roster
-  on the server. They still fall back to a direct insert without an exchanged token; draft 049 closes that path.
+  on the server. Migration 049 closed the old direct insert, so a client without an exchanged token cannot check anyone in.
 
-## Caller identity (048 applied; 049 is a draft)
+## Caller identity (048 and 049 applied)
 
 - `identity_required`: no exchanged token reached the server. Clients renew the token and retry once;
   the web app then keeps the entry queued as **Pending verification** and retries every 15 s.

@@ -28,6 +28,7 @@ import { getCurrentUser, formatName } from '../../utils/auth'
 import { useEventEligibility } from '../../hooks/useEventEligibility'
 import { useRefreshSignal } from '../../hooks/useRefreshSignal'
 import { PaginationControls, useClientPagination } from '../PaginationControls'
+import { friendlyErrorMessage } from '../../utils/network'
 
 // Only two attendance statuses exist: Present (has a record) and Absent.
 // Tab ids stay stable so old ?tab= URLs keep working.
@@ -112,7 +113,7 @@ export default function FullReport({ eventId }: { eventId: string }) {
       setAbsenceTarget(null)
       setAbsenceInput('')
     } catch (err: any) {
-      setError(err.message || t('reports.full.saveNoteFailed'))
+      setError(friendlyErrorMessage(err, t('reports.full.saveNoteFailed')))
     } finally {
       setAbsenceSaving(false)
     }
@@ -152,7 +153,7 @@ export default function FullReport({ eventId }: { eventId: string }) {
       const recs = await listCheckedIn(eventId)
       setRecords(recs)
     } catch (err: any) {
-      setError(err.message)
+      setError(friendlyErrorMessage(err))
     }
   }
 
@@ -375,6 +376,10 @@ export default function FullReport({ eventId }: { eventId: string }) {
 
         <input
           type='search'
+          enterKeyHint='search'
+          autoCapitalize='none'
+          autoCorrect='off'
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('reports.full.searchPlaceholder')}
