@@ -386,18 +386,9 @@ struct CheckInView: View {
 }
 
 struct RotatingPinDisplayCard: View {
+    @EnvironmentObject private var locationService: LocationService
     let eventId: String
-    @State private var secretHex: String?
-
-    private func rotatingPin(at now: Date) -> String? {
-        guard let secretHex else { return nil }
-        let bucket = CheckinsCrypto.currentBucket(timestampMs: now.timeIntervalSince1970 * 1000.0, windowSec: 15)
-        return CheckinsCrypto.generateRotatingPin(secretHex: secretHex, eventId: eventId, bucket: bucket)
-    }
-
-    private func secsLeft(at now: Date) -> Int {
-        15 - (Int(now.timeIntervalSince1970) % 15)
-    }
+    @State private var codes: EventDisplayCodes?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -406,16 +397,20 @@ struct RotatingPinDisplayCard: View {
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
-                if let pin = rotatingPin(at: context.date) {
+                if let pin = codes?.rotatingPin(at: context.date) {
                     Text(pin)
                         .font(.system(size: 36, weight: .bold, design: .monospaced))
                         .kerning(5)
                         .foregroundStyle(HineniTheme.foreground)
+                } else if codes?.ok == false {
+                    Text("Read the PIN from the venue screen.")
+                        .font(.subheadline)
+                        .foregroundStyle(HineniTheme.mutedForeground)
                 } else {
                     ProgressView().tint(HineniTheme.brandPink)
                         .padding(.vertical, 8)
                 }
-                Text("Refreshes in \(secsLeft(at: context.date))s")
+                Text("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s")
                     .font(.caption2)
                     .monospacedDigit()
                     .foregroundStyle(HineniTheme.mutedForeground)
@@ -427,7 +422,15 @@ struct RotatingPinDisplayCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .task {
-            secretHex = try? await SupabaseClient.shared.getEventDisplaySecret(eventId: eventId)
+            while !Task.isCancelled {
+                let next = try? await SupabaseClient.shared.getEventDisplayCodes(
+                    eventId: eventId,
+                    position: locationService.currentPosition
+                )
+                // Codes already on screen stay until they run out.
+                if let next { codes = next }
+                try? await Task.sleep(nanoseconds: EventDisplayCodes.refetchDelay(afterFailure: next == nil))
+            }
         }
     }
 }

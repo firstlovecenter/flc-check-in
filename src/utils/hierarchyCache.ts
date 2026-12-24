@@ -24,6 +24,14 @@ export interface HierarchyNode {
 const _syncedChains = new Set<string>()
 const _syncedChildren = new Set<string>()
 
+// Once draft 051 is applied the server owns this table and get_*_scopes read the
+// synced tree. Stop at the first refusal instead of retrying on every screen.
+let _serverOwned = false
+const refused = (error: { code?: string } | null) => {
+  if (error?.code === '42501') _serverOwned = true
+  return !!error && !_serverOwned
+}
+
 function isChurchLevel(level: string | undefined | null): boolean {
   return !!level && level !== 'special_group' && (SCOPE_LEVELS as readonly string[]).includes(level)
 }
@@ -46,7 +54,7 @@ function parentLevelOf(level: string): string | null {
  *  wrong parent_id would corrupt descendant expansion. Fire-and-forget. */
 export function cacheHierarchyChain(chain: HierarchyNode[] | null | undefined): void {
   const nodes = (chain || []).filter((n) => n?.id && isChurchLevel(n.level))
-  if (nodes.length === 0) return
+  if (_serverOwned || nodes.length === 0) return
 
   const rows: any[] = []
   for (let i = 0; i < nodes.length; i++) {
@@ -77,12 +85,12 @@ export function cacheHierarchyChain(chain: HierarchyNode[] | null | undefined): 
   if (linked.length) {
     Promise.resolve(
       supabase.from('church_hierarchy').upsert(linked, { onConflict: 'id' }),
-    ).then(({ error }) => { if (error) retryKeys() }).catch(retryKeys)
+    ).then(({ error }) => { if (refused(error)) retryKeys() }).catch(retryKeys)
   }
   if (unlinked.length) {
     Promise.resolve(
       supabase.from('church_hierarchy').upsert(unlinked, { onConflict: 'id', ignoreDuplicates: true }),
-    ).then(({ error }) => { if (error) retryKeys() }).catch(retryKeys)
+    ).then(({ error }) => { if (refused(error)) retryKeys() }).catch(retryKeys)
   }
 }
 
@@ -95,7 +103,7 @@ export function cacheHierarchyChildren(
   childLevel: string | null | undefined,
   children: Array<{ id: string; name?: string | null }> | null | undefined,
 ): void {
-  if (!parent?.id || !isChurchLevel(parent.level)) return
+  if (_serverOwned || !parent?.id || !isChurchLevel(parent.level)) return
   if (!isChurchLevel(childLevel ?? undefined) && (children || []).length > 0) return
   const parentKey = `${parent.level}:${parent.id}`
   if (_syncedChildren.has(parentKey)) return
@@ -119,7 +127,8 @@ export function cacheHierarchyChildren(
       const { error } = await supabase
         .from('church_hierarchy')
         .upsert(childRows, { onConflict: 'id' })
-      if (error) throw error
+      if (refused(error)) throw error
+      if (_serverOwned) return
     }
     // Parent marker: upsert only the marker columns so an existing row's
     // name/parent link is left alone.
@@ -129,7 +138,7 @@ export function cacheHierarchyChildren(
         { id: parent.id, level: parent.level, children_synced_at: now, updated_at: now },
         { onConflict: 'id' },
       )
-    if (error) throw error
+    if (refused(error)) throw error
   }
   run().catch(retry)
 }

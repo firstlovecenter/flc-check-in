@@ -16,30 +16,13 @@ struct QRDisplayView: View {
 
     @State private var events: [CheckinEventRow] = []
     @State private var selectedEventId: String = ""
-    @State private var secretHex: String?
+    @State private var codes: EventDisplayCodes?
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var keepScreenAwake = true
 
     private var selectedEvent: CheckinEventRow? {
         events.first { $0.id == selectedEventId } ?? events.first
-    }
-
-    private func qrToken(at now: Date) -> String? {
-        guard let evt = selectedEvent, let secretHex else { return nil }
-        let bucket = CheckinsCrypto.currentBucket(timestampMs: now.timeIntervalSince1970 * 1000.0, windowSec: 60)
-        return CheckinsCrypto.generateQrToken(secretHex: secretHex, eventId: evt.id, bucket: bucket)
-    }
-
-    private func rotatingPin(at now: Date) -> String? {
-        guard let evt = selectedEvent, let secretHex else { return nil }
-        let bucket = CheckinsCrypto.currentBucket(timestampMs: now.timeIntervalSince1970 * 1000.0, windowSec: 15)
-        return CheckinsCrypto.generateRotatingPin(secretHex: secretHex, eventId: evt.id, bucket: bucket)
-    }
-
-    private func pinSecondsRemaining(at now: Date) -> Int {
-        let sec = Int(now.timeIntervalSince1970) % 15
-        return 15 - sec
     }
 
     var body: some View {
@@ -80,7 +63,7 @@ struct QRDisplayView: View {
                                     .foregroundStyle(HineniTheme.foreground)
                                     .multilineTextAlignment(.center)
 
-                                if let token = qrToken(at: context.date), let img = renderQRCode(from: token) {
+                                if let token = codes?.qrToken(at: context.date), let img = renderQRCode(from: token) {
                                     img
                                         .interpolation(.none)
                                         .resizable()
@@ -89,12 +72,18 @@ struct QRDisplayView: View {
                                         .padding(14)
                                         .background(.white)
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                } else if let codes, !codes.ok || codes.qr?.isEmpty != false {
+                                    Text(unavailableMessage(codes))
+                                        .font(.subheadline)
+                                        .foregroundStyle(HineniTheme.mutedForeground)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.vertical, 24)
                                 } else {
                                     ProgressView().tint(HineniTheme.brandPink)
                                         .frame(width: 240, height: 240)
                                 }
 
-                                if let pin = rotatingPin(at: context.date) {
+                                if let pin = codes?.rotatingPin(at: context.date) {
                                     VStack(spacing: 6) {
                                         Text("ROTATING PIN")
                                             .font(.caption.weight(.bold))
@@ -103,7 +92,7 @@ struct QRDisplayView: View {
                                             .font(.system(size: 38, weight: .bold, design: .monospaced))
                                             .kerning(4)
                                             .foregroundStyle(HineniTheme.brandPink)
-                                        Text("Refreshes in \(pinSecondsRemaining(at: context.date))s")
+                                        Text("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s")
                                             .font(.caption)
                                             .monospacedDigit()
                                             .foregroundStyle(HineniTheme.mutedForeground)
@@ -131,8 +120,8 @@ struct QRDisplayView: View {
                 Button("Close") { dismiss() }
             }
         }
-        .onChange(of: selectedEventId) { newId in
-            Task { await fetchSecret(eventId: newId) }
+        .task(id: selectedEventId) {
+            await keepCodesFresh(eventId: selectedEventId)
         }
         .onChange(of: keepScreenAwake) { awake in
             #if canImport(UIKit)
@@ -163,17 +152,27 @@ struct QRDisplayView: View {
             events = list
             let chosen = initialEventId.flatMap { id in list.first(where: { $0.id == id })?.id } ?? list.first?.id ?? ""
             selectedEventId = chosen
-            if !chosen.isEmpty {
-                await fetchSecret(eventId: chosen)
-            }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    private func fetchSecret(eventId: String) async {
+    private func keepCodesFresh(eventId: String) async {
+        codes = nil
         guard !eventId.isEmpty else { return }
-        secretHex = try? await SupabaseClient.shared.getEventDisplaySecret(eventId: eventId)
+        while !Task.isCancelled {
+            let next = try? await SupabaseClient.shared.getEventDisplayCodes(eventId: eventId)
+            guard !Task.isCancelled else { return }
+            // On a network failure, codes already on screen stay until they run out.
+            if let next { codes = next }
+            try? await Task.sleep(nanoseconds: EventDisplayCodes.refetchDelay(afterFailure: next == nil))
+        }
+    }
+
+    private func unavailableMessage(_ codes: EventDisplayCodes) -> String {
+        if codes.ok { return "QR check-in is not enabled for this event." }
+        if codes.reason == "event_not_open" { return "Check-in isn't open for this event right now." }
+        return "Only this event's admins can show its codes."
     }
 
     private func renderQRCode(from string: String) -> Image? {

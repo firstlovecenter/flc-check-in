@@ -759,7 +759,12 @@
       "actionFailed": "Action échouée",
       "resetFailed": "Échec de la réinitialisation",
       "deleteFailed": "Échec de la suppression",
-      "newPinAlert": "Nouveau PIN : {{pin}}"
+      "newPinAlert": "Nouveau PIN : {{pin}}",
+      "screenLink": "Lien pour l'écran",
+      "screenLinkHint": "Ouvrez ce lien sur l'écran du lieu. Il affiche les codes de cet événement sans connexion jusqu'à la fin. Créer un nouveau lien désactive celui-ci.",
+      "screenLinkCopy": "Copier le lien",
+      "screenLinkCopied": "Copié",
+      "screenLinkFailed": "Impossible de créer le lien. Réessayez."
     },
     "history": {
       "title": "Événements",
@@ -796,7 +801,12 @@
     "searchAria": "Rechercher des événements actifs",
     "searchPlaceholder": "Rechercher événements, lieu, église…",
     "selectEvent": "Sélectionner un événement",
-    "usePinBelow": "Utilisez le PIN ci-dessous pour faire le check-in."
+    "usePinBelow": "Utilisez le PIN ci-dessous pour faire le check-in.",
+    "codes": {
+      "needsLink": "Cet écran nécessite une connexion ou un lien d'écran. Un administrateur peut en créer un depuis la page de l'événement.",
+      "notOpen": "L'enregistrement n'est pas ouvert pour cet événement.",
+      "failed": "Impossible de charger les codes. Nouvel essai…"
+    }
   },
   "createEvent": {
     "steps": {

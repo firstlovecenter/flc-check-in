@@ -18,6 +18,73 @@ enum SupabaseError: LocalizedError {
     }
 }
 
+struct EventDisplayCodes: Decodable, Sendable {
+    struct Code: Decodable, Sendable {
+        let bucket: Int64
+        let value: String
+    }
+
+    let ok: Bool
+    var reason: String?
+    var server_time: Double?
+    var qr: [Code]?
+    var pin: [Code]?
+    /// Codes rotate on the server's clock, not the phone's.
+    var clockOffset: TimeInterval = 0
+
+    private enum CodingKeys: String, CodingKey {
+        case ok, reason, server_time, qr, pin
+    }
+
+    init(ok: Bool, reason: String?) {
+        self.ok = ok
+        self.reason = reason
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try c.decode(Bool.self, forKey: .ok)
+        reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        server_time = try c.decodeIfPresent(Double.self, forKey: .server_time)
+        qr = try c.decodeIfPresent([Code].self, forKey: .qr)
+        pin = try c.decodeIfPresent([Code].self, forKey: .pin)
+        if let server_time { clockOffset = server_time - Date().timeIntervalSince1970 }
+    }
+
+    init(secretHex: String, eventId: String) {
+        ok = true
+        let qrBucket = CheckinsCrypto.currentBucket(windowSec: 60)
+        let pinBucket = CheckinsCrypto.currentBucket(windowSec: 15)
+        qr = (qrBucket...(qrBucket + 1)).compactMap { bucket in
+            CheckinsCrypto.generateQrToken(secretHex: secretHex, eventId: eventId, bucket: bucket)
+                .map { Code(bucket: bucket, value: $0) }
+        }
+        pin = (pinBucket...(pinBucket + 7)).compactMap { bucket in
+            CheckinsCrypto.generateRotatingPin(secretHex: secretHex, eventId: eventId, bucket: bucket)
+                .map { Code(bucket: bucket, value: $0) }
+        }
+    }
+
+    func qrToken(at now: Date) -> String? { value(in: qr, at: now, windowSec: 60) }
+    func rotatingPin(at now: Date) -> String? { value(in: pin, at: now, windowSec: 15) }
+
+    func pinSecondsLeft(at now: Date) -> Int {
+        15 - Int(now.timeIntervalSince1970 + clockOffset) % 15
+    }
+
+    private func value(in codes: [Code]?, at now: Date, windowSec: Int) -> String? {
+        let ms = (now.timeIntervalSince1970 + clockOffset) * 1000.0
+        let bucket = CheckinsCrypto.currentBucket(timestampMs: ms, windowSec: windowSec)
+        return codes?.first { $0.bucket == bucket }?.value
+    }
+
+    /// One fetch always covers at least 60 s. Randomised so that a full venue does
+    /// not ask for new codes in the same second.
+    static func refetchDelay(afterFailure: Bool) -> UInt64 {
+        UInt64((afterFailure ? Double.random(in: 5...10) : Double.random(in: 40...52)) * 1_000_000_000)
+    }
+}
+
 struct MemberProfileUpsert: Sendable, Encodable {
     let id: String
     let is_active: Bool
@@ -90,7 +157,7 @@ actor SupabaseClient {
         "geofence_type,geofence_center_lat,geofence_center_lng,geofence_radius_m," +
         "created_by_id,created_by_name,created_at,series_id,series_index,is_public"
 
-    private static let eventFullColumns = eventListColumns + ",geofence_polygon,pin_hash"
+    private static let eventFullColumns = eventListColumns + ",geofence_polygon"
 
     private static let checkinRecordColumns =
         "id,event_id,member_id,member_name,member_role,member_unit_name," +
@@ -154,13 +221,36 @@ actor SupabaseClient {
         return await accessToken() != AppConfig.supabasePublishableKey
     }
 
+    /// Sends a check-in, waiting and retrying when it got no answer or the server
+    /// was too busy. Safe because submit_checkin is idempotent. The random
+    /// waits keep a crowd that failed together from retrying together.
+    private func sendCheckIn(_ name: String, params: [String: Any]) async throws -> [String: Any]? {
+        for maxWaitSeconds in [1.0, 3.0] {
+            do {
+                return try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
+            } catch {
+                guard isTransientNetworkError(error) || isServerBusy(error) else { throw error }
+                let wait = maxWaitSeconds * Double.random(in: 0.4...1.0)
+                try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            }
+        }
+        return try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
+    }
+
+    private func isServerBusy(_ error: Error) -> Bool {
+        guard case SupabaseError.httpError(let status, _) = error else { return false }
+        return status == 429 || status >= 500
+    }
+
     /// Runs a check-in RPC, renewing the identity token once if the server asks.
-    private func checkInRPC(_ name: String, params: [String: Any], retries: Int) async throws -> [String: Any]? {
-        let first = try await rpcJSON(name, params: params, retries: retries) as? [String: Any]
+    private func checkInRPC(_ name: String, params: [String: Any], retrying: Bool = true) async throws -> [String: Any]? {
+        let first = retrying
+            ? try await sendCheckIn(name, params: params)
+            : try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
         guard first?["reason"] as? String == "identity_required", await renewIdentity() else {
             return first
         }
-        return try await rpcJSON(name, params: params, retries: retries) as? [String: Any]
+        return try await sendCheckIn(name, params: params)
     }
 
     @discardableResult
@@ -570,7 +660,26 @@ actor SupabaseClient {
         return try decoder.decode(OpenCheckInResponse.self, from: data)
     }
 
-    func getEventDisplaySecret(eventId: String) async throws -> String? {
+    /// Codes for the next couple of minutes: for an event manager, or, PIN only,
+    /// an eligible attendee at the venue. Falls back to deriving them on the
+    /// device until the server function exists.
+    func getEventDisplayCodes(eventId: String, position: LatLng? = nil) async throws -> EventDisplayCodes {
+        do {
+            let data = try await rpc("get_event_display_codes", params: [
+                "p_event_id": eventId,
+                "p_lat": (position?.lat as Any?) ?? NSNull(),
+                "p_lng": (position?.lng as Any?) ?? NSNull(),
+            ])
+            return try decoder.decode(EventDisplayCodes.self, from: data)
+        } catch SupabaseError.httpError(404, _) {
+            guard let secret = try await getEventDisplaySecret(eventId: eventId) else {
+                return EventDisplayCodes(ok: false, reason: "event_not_found")
+            }
+            return EventDisplayCodes(secretHex: secret, eventId: eventId)
+        }
+    }
+
+    private func getEventDisplaySecret(eventId: String) async throws -> String? {
         let data = try await rpc("get_event_display_secret", params: ["p_event_id": eventId])
         if let str = try? decoder.decode(String.self, from: data) {
             return str.hasPrefix("\\x") ? String(str.dropFirst(2)) : str
@@ -607,7 +716,7 @@ actor SupabaseClient {
             "p_pin_plain": pinPlain ?? NSNull(),
         ]
         do {
-            guard let dict = try await checkInRPC("submit_checkin", params: params, retries: 1) else {
+            guard let dict = try await checkInRPC("submit_checkin", params: params) else {
                 return SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response")
             }
             return SubmitCheckInResult(
@@ -656,7 +765,7 @@ actor SupabaseClient {
             "p_fingerprint": fingerprint ?? NSNull(),
         ]
         do {
-            guard let dict = try await checkInRPC("submit_manual_checkin", params: params, retries: 0) else {
+            guard let dict = try await checkInRPC("submit_manual_checkin", params: params, retrying: false) else {
                 return SubmitCheckInResult(ok: false, reason: "db_error", error: "Unexpected response")
             }
             let rejection = dict["reason"] as? String
@@ -783,7 +892,11 @@ actor SupabaseClient {
         let (data, _) = try await restRequestRawBody(
             path: "checkin_events",
             method: "PATCH",
-            queryItems: [URLQueryItem(name: "id", value: "eq.\(eventId)")],
+            queryItems: [
+                URLQueryItem(name: "id", value: "eq.\(eventId)"),
+                // Named columns: qr_secret and pin_hash are not readable by clients.
+                URLQueryItem(name: "select", value: Self.eventFullColumns),
+            ],
             bodyData: bodyData,
             extraHeaders: ["Prefer": "return=representation"]
         )
@@ -1088,6 +1201,24 @@ actor SupabaseClient {
             ]
         )
         return try decoder.decode([MemberProfileRow].self, from: data).first
+    }
+
+    /// Refreshes the signed-in member's own profile. The server takes email, roles
+    /// and churches from the token and the synced tree; only display fields are sent.
+    func syncOwnProfile(_ row: MemberProfileUpsert) async throws {
+        do {
+            let res = try await rpcJSON("sync_own_profile", params: ["p_display": [
+                "title": (row.title as Any?) ?? NSNull(),
+                "first_name": (row.first_name as Any?) ?? NSNull(),
+                "last_name": (row.last_name as Any?) ?? NSNull(),
+                "phone": (row.phone as Any?) ?? NSNull(),
+                "picture_url": (row.picture_url as Any?) ?? NSNull(),
+            ]]) as? [String: Any]
+            if res?["ok"] as? Bool == true { return }
+        } catch SupabaseError.httpError(404, _) {
+            // Not deployed yet: fall through to the direct write.
+        }
+        try await upsertMemberProfiles([row])
     }
 
     func upsertMemberProfiles(_ rows: [MemberProfileUpsert]) async throws {

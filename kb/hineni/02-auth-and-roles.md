@@ -17,7 +17,7 @@ This file describes **how Hineni applies** those roles in this app.
 5. **Superadmin:** `user.isSuperAdmin` when JWT has `superAdmin` **or** email is in Supabase
    `superadmins` (`is_super_admin` RPC at login). Superadmins:
    - Skip the login leader/admin graph gate (`LoginScreen`).
-   - Bypass **Hineni** JWT church-scope filters (events, home list, biometrics) and
+   - Bypass **Hineni** JWT church-scope filters (events, home list) and
      `allowed_roles` eligibility on dashboards.
    - Use graph search / church picker / Sync Members without `getAdminScopes()` limits.
    - **GraphQL** still needs a bearer token; cross-scope reads require the FLC API to honour
@@ -46,7 +46,7 @@ and JWT flags instead of calling those helpers.
 | Concept | Code | Powers |
 |---------|------|--------|
 | **Leader** | `leads*` edges on graph | Check in to events in scope; view dashboard for their slice |
-| **Admin** | `isAdminFor*` edges (or JWT fallback) | Create/edit events, reports, biometrics, manual check-in |
+| **Admin** | `isAdminFor*` edges (or JWT fallback) | Create/edit events, reports, manual check-in |
 | **Superadmin** | JWT `superAdmin` and/or `superadmins` table | All events, any church scope, sync/probe graph → Supabase, special groups |
 
 `getAdminScopes(member, user)` (`membersApi.ts`) — scopes for **creating** events (admin edges only,

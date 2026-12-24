@@ -16,7 +16,7 @@ Source: `src/App.tsx`. Lazy-loaded chunks except Login and Home.
 | Path | Screen | Notes |
 |------|--------|-------|
 | `/home` | `LeaderHomeScreen` | Event list; Create Event if admin |
-| `/checkin/:eventId` | `CheckInFormScreen` | QR / PIN / Face tabs + geofence |
+| `/checkin/:eventId` | `CheckInFormScreen` | QR / PIN tabs + geofence |
 | `/app/events` | `EventHistoryScreen` | Unified Live / Upcoming / Past event browser |
 | `/events/:eventId` | `EventDashboardScreen` | Live stats; role-adaptive |
 | `/events/:eventId/edit` | `EventEditScreen` | Admin manage |
@@ -32,7 +32,6 @@ Source: `src/App.tsx`. Lazy-loaded chunks except Login and Home.
 | `/admin/events/new` | `CreateEventScreen` | Auth; form uses `getAdminScopes` |
 | `/admin/reports` | `ReportsScreen` | `RequireAdmin` |
 | `/history`, `/admin/history` | Redirect | `/app/events?view=past` |
-| `/admin/biometrics` | `MemberBiometricsScreen` | Auth |
 | `/admin/members` | `MemberSearchScreen` | Auth |
 | `/admin/members/:memberId` | `MemberDetailScreen` | Auth |
 | `/admin/sync-members` | `SyncMembersScreen` | Superadmin sync |

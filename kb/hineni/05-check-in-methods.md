@@ -1,6 +1,7 @@
 # Hineni — check-in methods
 
-Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `FACE_ID` | `MANUAL`.
+Allowed methods per event: `allowed_check_in_methods` — subset of `QR` | `PIN` | `MANUAL`.
+(`FACE_ID` was removed from the apps; the database still accepts the old value.)
 
 Server validation lives in Supabase RPCs (`submit_checkin`, etc.); client checks are UX only
 except crypto generation.
@@ -17,11 +18,13 @@ except crypto generation.
 - Rate limit: 5 failures / 10 min → 15 min lockout (server).
 - Admin can reset PIN from dashboard controls.
 
-## Face ID
+## Venue screens
 
-- Enrol: `FaceEnrollSweep` / `FaceCapture` — 5 frames → mean 128-d descriptor in `member_profiles`.
-- Match: distance &lt; 0.55 + blink liveness; `claim_face_match` then `submit_checkin`.
-- Claim TTL 60s, single use. Admin reset via Member Biometrics.
+- A venue screen, an event manager and an on-site attendee get about two minutes of ready-made codes
+  from `get_event_display_codes` (draft 050), never the secret. Client: `useEventDisplayCodes`.
+- Event page → **Venue screen link** makes a link that works without a sign-in until the event ends.
+  Making a new one switches off the old one.
+- Until draft 050 is applied, clients fall back to `get_event_display_secret`.
 
 ## Manual (admin)
 

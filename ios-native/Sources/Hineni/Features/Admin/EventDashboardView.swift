@@ -132,7 +132,11 @@ struct EventDashboardView: View {
 
             await loadAll()
             while !Task.isCancelled {
-                let intervalNs: UInt64 = (event?.created_by_id == appState.currentUser?.userId) ? 8_000_000_000 : 15_000_000_000
+                // Counting a large roster is the most expensive read in the app, so
+                // only the people running the event get the fast refresh.
+                let seconds: Double = event?.created_by_id == appState.currentUser?.userId ? 8
+                    : caps.canManage ? 15 : 60
+                let intervalNs = UInt64(seconds * Double.random(in: 0.85...1.15) * 1_000_000_000)
                 try? await Task.sleep(nanoseconds: intervalNs)
                 guard !Task.isCancelled else { break }
                 if event?.effectiveStatus() == .ACTIVE {
@@ -860,13 +864,8 @@ struct EventDashboardView: View {
         guard let user = appState.currentUser else { return }
         do {
             try await SupabaseClient.shared.deleteEvent(eventId: eventId, adminEmail: user.email, memberId: user.graphMemberId ?? user.userId)
-            await SupabaseClient.shared.addAuditLog(
-                action: "event.delete",
-                actorId: user.userId,
-                actorName: user.fullName,
-                eventId: eventId,
-                details: ["event_name": event?.name ?? eventId]
-            )
+            // Logged by the database (draft 051): an entry written from here would
+            // refer to an event that no longer exists and be rejected.
             appState.showToast("Event deleted", kind: .info)
             dismiss()
         } catch {

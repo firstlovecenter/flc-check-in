@@ -10,7 +10,7 @@ Assets in this folder: `play-icon-512.png` (app icon), `feature-graphic-1024x500
   `Geofenced attendance check-in for First Love Church leaders.`
 - **Full description (starting point):**
   Hineni records whether First Love Church leaders were physically present at
-  church events. Check in with a rotating QR code, a one-time PIN, or Face ID —
+  church events. Check in with a rotating QR code or a one-time PIN —
   always validated against the venue's GPS geofence and the event's time
   window. Admins get a live dashboard, scope breakdowns, and CSV reports.
   For First Love Church leaders and administrators; an FLC account is required.
@@ -32,16 +32,12 @@ deletion (via church admins). Not processed ephemerally except where noted.
 | Personal info → Other info (church role/unit) | Yes | App functionality | Leadership scope |
 | Location → Precise location | Yes | App functionality, fraud prevention | Check-in geofence validation only; no background use |
 | Photos and videos | **No** | — | Camera frames processed on-device, never stored/transmitted |
-| Health and fitness / Biometrics: declare the face descriptor under "Other data" → describe as optional on-device-derived numeric face template stored in profile; deletable on request | Yes (optional) | App functionality, fraud prevention | Enrolment optional |
 | Device or other IDs | Yes | Fraud prevention | Device fingerprint per check-in |
 | App activity / interactions | Yes | App functionality | Check-in records, admin audit log |
 
 Also declare under Security practices: data encrypted in transit (HTTPS),
 deletion available on request, no data sold.
 
-> Review the biometric row before submitting — Google occasionally reclassifies
-> which bucket face templates belong in; describe it honestly and the review
-> team will flag if they want it elsewhere.
 
 ## Content rating questionnaire (IARC)
 

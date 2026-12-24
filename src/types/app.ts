@@ -129,7 +129,6 @@ export interface CheckinEventRow {
   geofence_center_lng: number | null
   geofence_radius_m: number | null
   geofence_polygon: Array<[number, number]> | null
-  pin_hash: string | null
   pin_set_at: string | null
   qr_secret: string  // bytea returns as '\x...' hex string from PostgREST
   qr_secret_hex: string // normalized by mapEventRow (without the \x prefix)

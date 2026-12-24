@@ -762,7 +762,12 @@
       "actionFailed": "Action failed",
       "resetFailed": "Reset failed",
       "deleteFailed": "Delete failed",
-      "newPinAlert": "New PIN: {{pin}}"
+      "newPinAlert": "New PIN: {{pin}}",
+      "screenLink": "Venue screen link",
+      "screenLinkHint": "Open this link on the screen at the venue. It shows this event's codes without signing in until the event ends. Making a new link turns this one off.",
+      "screenLinkCopy": "Copy link",
+      "screenLinkCopied": "Copied",
+      "screenLinkFailed": "Couldn't make a venue screen link. Try again."
     },
     "history": {
       "title": "Events",
@@ -799,7 +804,12 @@
     "searchAria": "Search active events",
     "searchPlaceholder": "Search events, venue, church...",
     "selectEvent": "Select an event",
-    "usePinBelow": "Use the PIN below to check in."
+    "usePinBelow": "Use the PIN below to check in.",
+    "codes": {
+      "needsLink": "This screen needs a sign-in or a venue screen link. An event admin can make one from the event page.",
+      "notOpen": "Check-in isn't open for this event right now.",
+      "failed": "Couldn't load the codes. Trying again…"
+    }
   },
   "createEvent": {
     "steps": {

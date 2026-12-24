@@ -2,7 +2,7 @@
 
 **Hineni** (`flc-check-in`) is a mobile-first PWA for **First Love Church leaders** to check in
 to time-windowed, geofenced events. Admins create events and monitor attendance; leaders check
-in on-site via QR, PIN, or Face ID.
+in on-site via QR or PIN.
 
 Full product narrative: [README.md](../../README.md).
 

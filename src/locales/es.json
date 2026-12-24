@@ -753,7 +753,12 @@
       "actionFailed": "Acción fallida",
       "resetFailed": "Error al restablecer",
       "deleteFailed": "Error al eliminar",
-      "newPinAlert": "Nuevo PIN: {{pin}}"
+      "newPinAlert": "Nuevo PIN: {{pin}}",
+      "screenLink": "Enlace para pantalla",
+      "screenLinkHint": "Abre este enlace en la pantalla del lugar. Muestra los códigos de este evento sin iniciar sesión hasta que termine. Crear otro enlace desactiva este.",
+      "screenLinkCopy": "Copiar enlace",
+      "screenLinkCopied": "Copiado",
+      "screenLinkFailed": "No se pudo crear el enlace. Inténtalo de nuevo."
     },
     "history": {
       "title": "Eventos",
@@ -790,7 +795,12 @@
     "searchAria": "Buscar eventos activos",
     "searchPlaceholder": "Buscar eventos, lugar, iglesia…",
     "selectEvent": "Seleccionar un evento",
-    "usePinBelow": "Usa el PIN de abajo para hacer check-in."
+    "usePinBelow": "Usa el PIN de abajo para hacer check-in.",
+    "codes": {
+      "needsLink": "Esta pantalla necesita iniciar sesión o un enlace de pantalla. Un administrador puede crearlo desde la página del evento.",
+      "notOpen": "El registro no está abierto para este evento.",
+      "failed": "No se pudieron cargar los códigos. Reintentando…"
+    }
   },
   "createEvent": {
     "steps": {

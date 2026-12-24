@@ -3,7 +3,7 @@
 // goes through this file — no direct supabase calls elsewhere.
 
 import { supabase } from './supabase'
-import { generateQrSecretHex } from './checkinsCrypto'
+import { currentBucket, generateQrSecretHex, generateQrToken, generateRotatingPin } from './checkinsCrypto'
 import { pointInGeofence } from './geo'
 import { getUserLeadershipRefs } from './userScope'
 import { childScopeLevel, getChildChurches, getChurchAncestors } from './membersApi'
@@ -240,13 +240,15 @@ const CHECKIN_EVENT_LIST_COLUMNS =
   'created_by_id, created_by_name, created_at, ' +
   'series_id, series_index, is_public'
 
-// Detail/edit screens — list columns plus geofence_polygon and pin_hash.
+// Detail/edit screens and the row returned by updates: list columns plus the
+// polygon. Never '*' or a bare .select(): qr_secret and pin_hash are not
+// readable by clients (draft 052), so asking for every column fails.
 // Explicitly enumerated rather than '*' so qr_secret is never included: a
 // SELECT * here would hand the rotating-code secret to every leader who opens
 // a dashboard, which is the same leak the listing columns were fixed for.
-// The venue display screen fetches it deliberately via getEventDisplaySecret().
+// Venue screens get short-lived codes instead (getEventDisplayCodes).
 const CHECKIN_EVENT_FULL_COLUMNS =
-  CHECKIN_EVENT_LIST_COLUMNS + ', geofence_polygon, pin_hash'
+  CHECKIN_EVENT_LIST_COLUMNS + ', geofence_polygon'
 
 // Location-filtered listings — list columns plus the polygon needed for the
 // client-side pointInGeofence check. Avoids pulling every detail column
@@ -355,6 +357,11 @@ export function isEventRelevantToUser(_evt: any, _user: AppUser): boolean {
 
 // ─── member_profiles ────────────────────────────────────────────────────────
 
+/** The database has no such function: the migration isn't applied yet. */
+const isMissingFunction = (error: any) => error?.code === 'PGRST202'
+/** The database refused the write because the server owns this table now. */
+const isServerOwned = (error: any) => error?.code === '42501'
+
 /** Upsert a single leader after login. Mirrors the user object built by
  *  enrichUser() — falls back to memberToProfileRow() shape if you've already
  *  fetched a Member node via the GraphQL adapter. */
@@ -393,6 +400,19 @@ export async function upsertMemberProfile(user) {
     ...(typeof user.is_active === 'boolean' ? { is_active: user.is_active } : {}),
     updated_at: new Date().toISOString(),
   }
+  // The server takes email, roles and churches from the sign-in token and the
+  // synced tree; only these display fields come from here (draft 050).
+  const synced = await supabase.rpc('sync_own_profile', {
+    p_display: {
+      title: row.title, first_name: row.first_name, last_name: row.last_name,
+      phone: row.phone, picture_url: row.picture_url,
+    },
+  })
+  if (synced.error && !isMissingFunction(synced.error)) throw synced.error
+  if (synced.data?.ok) return row
+
+  // Function not deployed, or no identity token: the direct write still works
+  // until draft 051.
   const { data, error } = await supabase
     .from('member_profiles')
     .upsert(row, { onConflict: 'id' })
@@ -400,6 +420,7 @@ export async function upsertMemberProfile(user) {
     // by migration 024 and a '*' representation would fail outright.
     .select(MEMBER_PROFILE_LIST_COLUMNS)
     .single()
+  if (isServerOwned(error)) return null
   if (error) throw error
   return data
 }
@@ -418,6 +439,8 @@ export async function bulkUpsertMemberProfiles(rows) {
       .upsert(stamped.slice(i, i + BATCH_SIZE), { onConflict: 'id' })
       // Explicit columns, not '*' — see upsertMemberProfile.
       .select(MEMBER_PROFILE_LIST_COLUMNS)
+    // Tree sync keeps profiles current (draft 051); nothing to do here.
+    if (isServerOwned(error)) return saved
     if (error) throw error
     if (data) saved.push(...data)
   }
@@ -558,6 +581,63 @@ export async function getEventDisplaySecret(eventId: string): Promise<string | n
   return typeof data === 'string' && data.startsWith('\\x') ? data.slice(2) : data
 }
 
+export interface DisplayCode { bucket: number; value: string }
+export interface EventDisplayCodes {
+  /** Unix seconds on the server, so codes rotate on its clock, not the device's. */
+  serverTime: number
+  qr: DisplayCode[]
+  pin: DisplayCode[]
+  event: Pick<CheckinEventRow, 'id' | 'name' | 'status' | 'scope_level' | 'scope_church_name'
+    | 'starts_at' | 'ends_at' | 'allowed_check_in_methods'> | null
+}
+export type EventDisplayCodesResult =
+  | ({ ok: true } & EventDisplayCodes)
+  | { ok: false; reason: string }
+
+/** Codes for the next couple of minutes: for a venue screen (link token), an
+ *  event manager, or, PIN only, an eligible attendee at the venue. */
+export async function getEventDisplayCodes(
+  eventId: string,
+  opts: { token?: string | null; lat?: number | null; lng?: number | null } = {},
+): Promise<EventDisplayCodesResult> {
+  const { data, error } = await supabase.rpc('get_event_display_codes', {
+    p_event_id: eventId,
+    p_token: opts.token ?? null,
+    p_lat: opts.lat ?? null,
+    p_lng: opts.lng ?? null,
+  })
+  if (isMissingFunction(error)) return codesFromSecret(eventId)
+  if (error) throw error
+  if (!data?.ok) return { ok: false, reason: data?.reason || 'unknown' }
+  return { ok: true, serverTime: data.server_time, qr: data.qr, pin: data.pin, event: data.event }
+}
+
+/** Before draft 050 is applied: derive the same codes on the device. */
+async function codesFromSecret(eventId: string): Promise<EventDisplayCodesResult> {
+  const secretHex = await getEventDisplaySecret(eventId)
+  if (!secretHex) return { ok: false, reason: 'event_not_found' }
+  const now = Date.now()
+  const buckets = (windowSec: number, count: number) =>
+    Array.from({ length: count }, (_, i) => currentBucket(now, windowSec) + i)
+  const [qr, pin] = await Promise.all([
+    Promise.all(buckets(60, 2).map(async (bucket) =>
+      ({ bucket, value: await generateQrToken({ secretHex, eventId, bucket }) }))),
+    Promise.all(buckets(15, 8).map(async (bucket) =>
+      ({ bucket, value: await generateRotatingPin({ secretHex, eventId, bucket }) }))),
+  ])
+  return { ok: true, serverTime: now / 1000, qr, pin, event: null }
+}
+
+/** A link that lets a screen without a sign-in show this event's codes until it
+ *  ends. Creating one switches off the previous link. */
+export async function createEventDisplayLink(eventId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('create_event_display_link', { p_event_id: eventId })
+  if (error) throw error
+  if (!data?.ok) throw new Error(data?.reason || 'create_event_display_link failed')
+  // In the fragment, so the token never reaches server logs or referrers.
+  return `${window.location.origin}/events?event=${eventId}#token=${data.token}`
+}
+
 export interface EventScopeRef { level: string; id: string; name?: string | null }
 
 /** Every church an event covers (migration 047). The primary one is also on
@@ -603,7 +683,6 @@ async function listEventsForScopes(
 }
 
 export async function getEvent(eventId) {
-  // Detail/edit screen — need geofence_polygon and pin_hash.
   const { data, error } = await supabase
     .from('checkin_events').select(CHECKIN_EVENT_FULL_COLUMNS).eq('id', eventId).single()
   if (error) throw error
@@ -1308,7 +1387,7 @@ export async function deleteEvent(
 
 async function updateEventStatus(eventId, status) {
   const { data, error } = await supabase
-    .from('checkin_events').update({ status }).eq('id', eventId).select().single()
+    .from('checkin_events').update({ status }).eq('id', eventId).select(CHECKIN_EVENT_FULL_COLUMNS).single()
   if (error) throw error
   return mapEventRow(data)
 }
@@ -1324,7 +1403,7 @@ export async function extendEvent(eventId, newEndsAt) {
     .from('checkin_events')
     .update(patch)
     .eq('id', eventId)
-    .select().single()
+    .select(CHECKIN_EVENT_FULL_COLUMNS).single()
   if (error) throw error
   return mapEventRow(data)
 }
@@ -1360,7 +1439,7 @@ export async function updateEvent(eventId, patch) {
   }
 
   const { data, error } = await supabase
-    .from('checkin_events').update(safe).eq('id', eventId).select().single()
+    .from('checkin_events').update(safe).eq('id', eventId).select(CHECKIN_EVENT_FULL_COLUMNS).single()
   if (error) throw error
   invalidateEventListCache()
   return mapEventRow(data)
@@ -1397,15 +1476,16 @@ export async function submitCheckIn(input) {
     p_qr_token:    qrToken || null,
     p_pin_plain:   pin || null,
   }
-  let { data, error } = await supabase.rpc('submit_checkin', params)
-  // One automatic retry when the request never got an answer (dropped venue
-  // Wi-Fi, timeout). Safe because submit_checkin is idempotent: if the first
-  // attempt did land, the retry returns ok + 'already_checked_in'. The QR
-  // token (60s buckets, previous accepted) and PIN (15s, previous accepted)
-  // stay valid across the short wait.
-  if (error && isNetworkError(error.message)) {
-    await new Promise((r) => setTimeout(r, 400 + Math.random() * 600))
-    ;({ data, error } = await supabase.rpc('submit_checkin', params))
+  let { data, error, status } = await supabase.rpc('submit_checkin', params)
+  // Retry when the request got no answer (dropped venue Wi-Fi, timeout) or the
+  // server was too busy. Safe because submit_checkin is idempotent: if an
+  // earlier attempt did land, the retry returns ok + 'already_checked_in'.
+  // Random waits keep a crowd that failed together from retrying together, and
+  // are short enough for the PIN (15s, previous accepted) to stay valid.
+  for (const maxWaitMs of [1000, 3000]) {
+    if (!error || !(isNetworkError(error.message) || status === 429 || status >= 500)) break
+    await new Promise((r) => setTimeout(r, maxWaitMs * (0.4 + Math.random() * 0.6)))
+    ;({ data, error, status } = await supabase.rpc('submit_checkin', params))
   }
   if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
     ;({ data, error } = await supabase.rpc('submit_checkin', params))

@@ -48,7 +48,6 @@ immutable audit log.
 | Map | Leaflet + OpenStreetMap (no API key required) |
 | QR | `qrcode` (display) + `@zxing/browser` (scan) |
 | PIN | HOTP-style 6-digit OTP — HMAC-SHA256 over 15-second buckets |
-| Face ID | `face-api.js` — browser-only matching; only a 128-float descriptor is stored |
 | Device fingerprint | `@fingerprintjs/fingerprintjs` — one device per member per event |
 | CSV export | `papaparse` |
 
@@ -100,13 +99,12 @@ Leader opens the app on their phone at the venue
      └─────┬────────────────────────────┘
            │  inside fence
            ▼
-     CheckInFormScreen — three tabs:
-     ┌──────────┬────────┬──────────┐
-     │  QR Scan │  PIN   │  Face ID │
-     └────┬─────┴───┬────┴─────┬────┘
-          │         │          │
-          ▼         ▼          ▼
-     (see below)  (see below) (see below)
+     CheckInFormScreen — two tabs:
+     ┌──────────┬──────────┐
+     │  QR Scan │   PIN    │
+     └────┬─────┴────┬─────┘
+          ▼          ▼
+     (see below)  (see below)
            │
            ▼  on success
      "Checked in ✓" screen — the member is Present
@@ -124,20 +122,6 @@ A 6-digit one-time PIN is generated from the event's secret key and the current
 15-second time window (HOTP). The admin shares this number verbally. Wrong
 attempts are counted: 5 wrong tries in 10 minutes triggers a 15-minute lockout,
 enforced server-side. Admins can reset the PIN at any time.
-
-### Face ID
-1. **Enrolment (first time only):** The camera captures 5 stable frames. Their
-   128-float descriptors are averaged and stored in `member_profiles.face_descriptor`.
-   No image or video is ever stored or transmitted. The quality of the five
-   descriptors is scored (good / fair / poor) based on their pairwise Euclidean
-   distance.
-2. **Verification:** At ~5 fps the camera compares each frame's descriptor
-   against the stored one. A match requires distance < 0.55 **plus** a liveness
-   blink (eye aspect ratio drops below 0.20 then recovers above 0.27). Multi-face
-   frames are rejected.
-3. On match, the client calls `claim_face_match` to register a server-side claim,
-   then immediately calls `submit_checkin`. The server requires a fresh claim
-   (< 60 s) and deletes it on success, so a leaked claim cannot be reused.
 
 ### Manual (admin only)
 An admin can check in a member from the **Defaulted** tab of the event report.
@@ -160,7 +144,6 @@ Admins access a richer set of screens:
 | **CSV Reports** | Download full event data as a CSV |
 | **Events** | Unified Live, Upcoming, and Past events you can access |
 | **Audit Log** | Immutable, append-only trail of every admin action for an event |
-| **Member Biometrics** | View or clear a member's stored face descriptor |
 
 ---
 
@@ -171,11 +154,9 @@ Admins access a richer set of screens:
 | Remote check-in | Geofence validated server-side in every RPC; client-side check is a UX hint only |
 | Stale QR token | HMAC-SHA256 with 60-second buckets; only current + previous bucket accepted |
 | Shared PIN | 15-second HOTP window; rate-limit: 5 wrong attempts → 15-min lockout |
-| Face photo spoofing | Blink liveness test (EAR threshold); single-face-only enforcement |
-| Replayed face claim | Claim TTL 60 s; consumed on first use |
 | Device sharing | `claim_device_for_event` atomically reserves a fingerprint per member; duplicate → `device_already_used`; dashboard shows a warning banner if any fingerprint appears for more than one member |
 | Clock manipulation | Server (`now()` in Postgres) is the sole time authority |
-| Indefinite events | Admin can end early; cron flips events to ENDED when `ends_at` passes |
+| Indefinite events | Admin can end early; check-in is refused after `ends_at` (no job marks the event ENDED) |
 
 ---
 
@@ -185,18 +166,16 @@ All tables live in the `public` schema with RLS enabled.
 
 | Table | Purpose |
 |---|---|
-| `member_profiles` | Cached FLC member info + `face_descriptor` (128 floats as JSON) |
+| `member_profiles` | Cached FLC member info |
 | `checkin_events` | One row per event — scope, time window, geofence, `qr_secret`, status |
 | `checkin_records` | One row per successful check-in — a row means Present; method, GPS, device |
 | `event_scope_members` | Expected attendees for an event (denormalised from FLC graph at creation) |
 | `checkin_attempts` | Every PIN attempt (for rate-limiting) — written only via `record_pin_attempt` RPC |
 | `checkin_devices` | Fingerprint reservations per event — written only via `claim_device_for_event` RPC |
-| `face_match_claims` | Short-lived face-match claims; consumed by `submit_checkin` |
 | `absence_notes` | Admin-recorded reasons for member absences (composite PK: event + member) |
-| `audit_log` | Append-only admin action trail (event/checkin/face/pin/absence actions) |
+| `audit_log` | Append-only admin action trail (event/checkin/pin/absence actions) |
 
-Security-definer RPCs (`submit_checkin`, `record_pin_attempt`, `claim_device_for_event`,
-`claim_face_match`) run as `postgres` and bypass RLS. The `anon` role can never
+Security-definer RPCs (`submit_checkin`, `record_pin_attempt`, `claim_device_for_event`) run as `postgres` and bypass RLS. The `anon` role can never
 directly write to the rate-limit or device tables.
 
 ### Key RPCs
@@ -206,10 +185,9 @@ directly write to the rate-limit or device tables.
 | `submit_checkin` | Full pipeline: status → time window → method auth → geofence → device claim → insert record |
 | `create_checkin_event` | Atomic event creation — scope members are denormalised in the same transaction |
 | `record_pin_attempt` | Validates HOTP and enforces rate-limit atomically |
-| `claim_face_match` | Inserts a short-lived face claim row |
 | `claim_device_for_event` | Reserves a fingerprint for one member per event |
 | `get_event_dashboard_stats` | Present / Absent counters for the dashboard (polled) |
-| `auto_checkout_expired_events` | Called by cron; ends active events past `ends_at` (legacy name) |
+| `auto_checkout_expired_events` | Not scheduled in production; ends active events past `ends_at` (legacy name) |
 | `reset_event_pin` | Admin resets the OTP secret for an event |
 
 ---
@@ -290,7 +268,7 @@ src/
     LeaderHomeScreen.tsx       Active + recent events near your GPS location
     QRDisplayScreen.tsx        Public QR display (no login needed, run on a
                                stationary screen at the venue)
-    CheckInFormScreen.tsx      Per-event check-in — QR / PIN / Face ID tabs
+    CheckInFormScreen.tsx      Per-event check-in — QR / PIN tabs
     ProfileScreen.tsx          FLC member graph profile + hierarchy + stats
     admin/
       CreateEventScreen.tsx
@@ -308,7 +286,6 @@ src/
     NavDrawer.tsx              Slide-in nav — profile, theme toggle, sign-out
     RequireAuth.tsx            Route guard — redirects to / if signed out
     SplashScreen.tsx           Loading state while models / auth initialise
-    BiometricEnrolGate.tsx     Prompts Face ID enrolment if descriptor absent
 
     checkin/
       EventCardForLeader.tsx   Card shown on the home screen for each event
@@ -316,8 +293,6 @@ src/
       QRCodeDisplay.tsx        qrcode → canvas, refreshed every 30 s
       QRScanner.tsx            @zxing/browser camera reader
       PinEntry.tsx             6-digit input with rate-limit feedback
-      FaceCapture.tsx          face-api.js camera — enrol or verify
-      FaceEnrollSweep.tsx      5-frame enrolment with quality badge (good/fair/poor)
 
     admin/
       RequireAdmin.tsx         Route guard for admin-only screens
@@ -330,7 +305,6 @@ src/
       ScopeBreakdown.tsx       Attendance by unit
       ReportsList.tsx          CSV export via papaparse
       EventHistoryList.tsx
-      MemberBiometrics.tsx     View / clear face descriptor
       AuditLog.tsx             Audit trail component
 
     fields/                    Reusable form field components
@@ -341,7 +315,6 @@ src/
     supabaseCheckins.ts  Every DB call for check-in features
     membersApi.ts        FLC GraphQL adapter
     membersApi.queries.ts GraphQL query strings
-    faceApi.ts           face-api.js model loader + descriptor helpers
     geo.ts               Haversine distance, polygon inclusion, GPS wrappers
     checkinsCrypto.ts    QR/PIN token generation and verification (WebCrypto)
     deviceFingerprint.ts FingerprintJS singleton
@@ -350,7 +323,6 @@ api/
   flc-auth/[...path].js  Vercel serverless proxy → FLC auth Lambda
 
 public/
-  models/               face-api.js weights (~6.8 MB, loaded lazily)
 
 supabase/
   init.sql              Full schema — run once in Supabase SQL editor
@@ -374,7 +346,7 @@ supabase/
 | `/reset-password?token=…` | Public | Password reset |
 | `/events` | Public | QR display (venue screen, no login) |
 | `/home` | Auth | Leader home — active + past events |
-| `/checkin/:eventId` | Auth | Check-in form (QR / PIN / Face ID) |
+| `/checkin/:eventId` | Auth | Check-in form (QR / PIN) |
 | `/events/:eventId` | Auth | Event dashboard (adapts to viewer role) |
 | `/events/:eventId/edit` | Admin | Edit event |
 | `/events/:eventId/report` | Auth | Full report (tabbed) |
@@ -477,18 +449,15 @@ Requires one admin device and two or more leader devices, all physically at
 the same location.
 
 1. **Create event** — Admin → `/admin/events/new`. Set scope to your Bacenta,
-   end time +1 h, methods QR + PIN + FACE_ID, draw a 50 m circle geofence
+   end time +1 h, methods QR + PIN, draw a 50 m circle geofence
    around your current GPS.
 2. **QR check-in** — Leader 1 → `/home` → tap event → QR tab → scan the code
    shown on a nearby screen or a second browser tab at `/events`.
 3. **PIN check-in** — Leader 2 → PIN tab → enter the 6-digit OTP from the
    admin's dashboard.
-4. **Face ID check-in** — Leader 3 → Face ID tab → first run triggers enrolment
-   (5-frame capture, quality badge shown). On subsequent runs: look at camera,
-   blink once → checked in.
-5. **PIN rate-limit** — Enter 5 wrong PINs → observe lockout message. Admin
+4. **PIN rate-limit** — Enter 5 wrong PINs → observe lockout message. Admin
    presses **Reset PIN** → new OTP works immediately.
-6. **Pause / Resume** — Admin pauses event; leader attempt is blocked with
+5. **Pause / Resume** — Admin pauses event; leader attempt is blocked with
    "event paused". Admin resumes; check-in succeeds.
 7. **Manual check-in** — Admin → Full Report → Absent tab → tap a member →
    Manual Check-In → enter reason → confirm.
@@ -520,8 +489,8 @@ the same location.
 
 | Status | Item |
 |---|---|
-| ✅ v1 | QR + PIN + Manual + Face ID with blink liveness |
-| ✅ v1.1 | Realtime dashboard, absence notes, audit log, device-sharing risk flags, early check-in window (1 h), face enrolment quality score |
+| ✅ v1 | QR + PIN + Manual |
+| ✅ v1.1 | Realtime dashboard, absence notes, audit log, device-sharing risk flags, early check-in window (1 h) |
 | ⏳ Next | Bulk manual check-in from the Defaulted tab |
-| 🔮 Future | Re-enrolment UI, admin face audit/reset, deeper anti-spoofing (texture / depth), push notifications |
+| 🔮 Future | Push notifications |
 

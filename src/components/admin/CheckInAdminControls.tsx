@@ -9,6 +9,7 @@ import {
   resetPin,
   addAuditLog,
   deleteEvent,
+  createEventDisplayLink,
 } from '../../utils/supabaseCheckins'
 import { generatePin } from '../../utils/checkinsCrypto'
 import { getCurrentUser, formatName } from '../../utils/auth'
@@ -44,6 +45,8 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
   const [confirmAction, setConfirmAction] = useState<'end' | 'pin' | 'delete' | null>(null)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [newPinDisplay, setNewPinDisplay] = useState<string | null>(null)
+  const [displayLink, setDisplayLink] = useState<string | null>(null)
+  const [linkCopied, setLinkCopied] = useState(false)
 
   async function run(
     label: string,
@@ -110,22 +113,36 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
     })
   }
 
+  async function makeDisplayLink() {
+    setBusy('screen')
+    setActionError(null)
+    setLinkCopied(false)
+    try {
+      setDisplayLink(await createEventDisplayLink(event.id))
+    } catch {
+      setActionError(t('events.controls.screenLinkFailed'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function copyDisplayLink() {
+    if (!displayLink) return
+    try {
+      await navigator.clipboard.writeText(displayLink)
+      setLinkCopied(true)
+    } catch { /* clipboard blocked: the link is on screen to copy by hand */ }
+  }
+
   async function doDelete() {
     setConfirmAction(null)
     setDeleteConfirmText('')
     setBusy('delete')
     setActionError(null)
     try {
-      const eventName = event.name
-      const eventId = event.id
-      await deleteEvent(eventId, admin?.email ?? null, admin?.graphMemberId || admin?.userId || null)
-      addAuditLog({
-        action: 'event.delete',
-        actorId: admin?.userId,
-        actorName: adminName,
-        eventId,
-        details: { event_name: eventName },
-      }).catch(() => {})
+      // Logged by the database (draft 051): an entry written from here would
+      // refer to an event that no longer exists and be rejected.
+      await deleteEvent(event.id, admin?.email ?? null, admin?.graphMemberId || admin?.userId || null)
       navigate('/app/events?view=past', { replace: true })
     } catch (err: any) {
       setActionError(err.message || t('events.controls.deleteFailed'))
@@ -192,6 +209,9 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
                 {busy === 'pin' ? '…' : t('events.controls.resetPin')}
               </ControlBtn>
             )}
+            <ControlBtn disabled={busy} onClick={makeDisplayLink}>
+              {busy === 'screen' ? '…' : t('events.controls.screenLink')}
+            </ControlBtn>
             <ControlBtn disabled={busy} danger onClick={() => setConfirmAction('end')}>
               {busy === 'end' ? '…' : t('events.controls.end')}
             </ControlBtn>
@@ -214,6 +234,16 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
       {actionError && (
         <Alert variant='destructive' className='mt-2 text-xs'>
           {actionError}
+        </Alert>
+      )}
+
+      {displayLink && (
+        <Alert variant='info' className='mt-3'>
+          <p className='m-0 text-xs text-muted-foreground'>{t('events.controls.screenLinkHint')}</p>
+          <p className='m-0 mt-2 select-all break-all text-xs text-foreground'>{displayLink}</p>
+          <Button type='button' variant='outline' className='mt-3' onClick={copyDisplayLink}>
+            {linkCopied ? t('events.controls.screenLinkCopied') : t('events.controls.screenLinkCopy')}
+          </Button>
         </Alert>
       )}
 

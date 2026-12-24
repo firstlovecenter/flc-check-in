@@ -117,14 +117,9 @@ public enum JWTDecoder {
             ?? ""
         guard !userId.isEmpty else { return nil }
 
-        let unitName = nodeRef(payload[level.rawValue])?.name
-            ?? nodeRef(payload["bacenta"])?.name
-            ?? nodeRef(payload["governorship"])?.name
-            ?? nodeRef(payload["council"])?.name
-            ?? nodeRef(payload["stream"])?.name
-            ?? nodeRef(payload["campus"])?.name
-            ?? nodeRef(payload["oversight"])?.name
-            ?? nodeRef(payload["denomination"])?.name
+        // A loop, not a chain of ??: the chain is too slow for the compiler to type-check.
+        let unitKeys = [level.rawValue, "bacenta", "governorship", "council", "stream", "campus", "oversight", "denomination"]
+        let unitName = unitKeys.lazy.compactMap { nodeRef(payload[$0])?.name }.first
 
         let csDict = payload["churchScopes"] as? [String: Any]
         let churchScopes = csDict.map { cs in

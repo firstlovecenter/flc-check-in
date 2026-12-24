@@ -4,6 +4,8 @@
 
 enum GeneratedConfigValues {
     static let apiOrigin = "https://hineni.firstlovecenter.com"
+    static let authApiBase = ""
+    static let graphqlURL = ""
     static let supabaseURL = ""
     static let supabasePublishableKey = ""
     static let useSupabaseTokenExchange = false

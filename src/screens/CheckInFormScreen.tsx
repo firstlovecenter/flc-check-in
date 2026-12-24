@@ -393,7 +393,7 @@ export default function CheckInFormScreen() {
 
             {activeTab === 'PIN' && (
               <div className='flex flex-col gap-4'>
-                <RotatingPinDisplay event={event} />
+                <RotatingPinDisplay event={event} position={position} />
                 <PinEntry
                   disabled={submitting}
                   hint={t('checkin.pinHint')}

@@ -13,9 +13,10 @@ This repository is **Hineni**, the mobile-first **FLC Check-In** PWA — not the
 | [kb/hineni/02-auth-and-roles.md](kb/hineni/02-auth-and-roles.md) | JWT, login gate, admin vs leader, superadmin |
 | [kb/hineni/03-routes-and-screens.md](kb/hineni/03-routes-and-screens.md) | React Router map, guards |
 | [kb/hineni/04-events-and-status.md](kb/hineni/04-events-and-status.md) | Event lifecycle, scopes, viewer capabilities |
-| [kb/hineni/05-check-in-methods.md](kb/hineni/05-check-in-methods.md) | QR, PIN, Face ID, manual, fraud |
+| [kb/hineni/05-check-in-methods.md](kb/hineni/05-check-in-methods.md) | QR, PIN, manual, fraud |
 | [kb/hineni/06-data-and-apis.md](kb/hineni/06-data-and-apis.md) | Supabase, GraphQL member API, key files |
 | [kb/hineni/07-design-system.md](kb/hineni/07-design-system.md) | Tokens, UI kit, DESIGN-new mapping |
+| [kb/hineni/11-lockdown-and-capacity.md](kb/hineni/11-lockdown-and-capacity.md) | Who may write what (drafts 048–052), rollout order, large events |
 | [kb/hineni/08-test-accounts.md](kb/hineni/08-test-accounts.md) | Dev logins for Hineni E2E |
 
 ## Church structure & roles (same as FL Admin Portal)
@@ -56,5 +57,5 @@ When editing `src/**/*.ts(x)`, run `npm run typecheck` before finishing.
 ## Do not assume
 
 - No `web-react-ts/`, `api/`, Apollo `AppShell`, or `permitLeader()` in this repo.
-- Authorization is **client UX + Supabase RPCs**; server enforces geofence, time, PIN, face claims.
+- Authorization is **client UX + Supabase RPCs**; server enforces geofence, time and PIN.
 - `RequireAdmin` only checks `user.isAdmin` (JWT-derived), not portal permission-utils.
