@@ -33,27 +33,29 @@ struct HineniPrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if isLoading {
-                    ProgressView()
-                        .tint(.white)
-                } else if let systemImage {
-                    Image(systemName: systemImage)
+        ActionErrorSlot(action: action) { action in
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    if isLoading {
+                        ProgressView()
+                            .tint(.white)
+                    } else if let systemImage {
+                        Image(systemName: systemImage)
+                            .font(.body.weight(.semibold))
+                    }
+                    Text(title)
                         .font(.body.weight(.semibold))
                 }
-                Text(title)
-                    .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .padding(.horizontal, 18)
+                .background(isDisabled || isLoading ? tint.opacity(0.45) : tint)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .padding(.horizontal, 18)
-            .background(isDisabled || isLoading ? tint.opacity(0.45) : tint)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .buttonStyle(MagneticButtonStyle())
+            .disabled(isDisabled || isLoading)
         }
-        .buttonStyle(MagneticButtonStyle())
-        .disabled(isDisabled || isLoading)
     }
 }
 
@@ -64,21 +66,23 @@ struct HineniSecondaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if let systemImage {
-                    Image(systemName: systemImage)
+        ActionErrorSlot(action: action) { action in
+            Button(action: action) {
+                HStack(spacing: 8) {
+                    if let systemImage {
+                        Image(systemName: systemImage)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text(title)
                         .font(.subheadline.weight(.semibold))
                 }
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+                .background(HineniTheme.secondarySurface)
+                .foregroundStyle(foreground)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .padding(.horizontal, 16)
-            .background(HineniTheme.secondarySurface)
-            .foregroundStyle(foreground)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 }

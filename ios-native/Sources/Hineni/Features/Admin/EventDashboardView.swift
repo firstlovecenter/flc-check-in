@@ -15,6 +15,8 @@ struct EventDashboardView: View {
 
     @State private var event: CheckinEventRow?
     @State private var entry: EventEntryState?
+    /// The role used on this event: the one picked here, else the user's best for it.
+    @State private var eventHat: RoleScope?
     @State private var stats: DashboardStats?
     @State private var rate: CheckInRate?
     @State private var rollupRows: [ScopeRollupRow] = []
@@ -36,7 +38,7 @@ struct EventDashboardView: View {
         guard let user = appState.currentUser, let entry else {
             return .none
         }
-        return EventCaps.capsForEntry(user: user, hat: appState.activeHat, entry: entry)
+        return EventCaps.capsForEntry(user: user, hat: eventHat, entry: entry)
     }
 
     private var eventNotStarted: Bool {
@@ -69,179 +71,187 @@ struct EventDashboardView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    SkeletonHandoff(isLoading: isLoading && event == nil) {
-                        EventCardSkeletonView(count: 3)
-                    } content: {
-                        if let event {
-                            loadedDashboardContent(for: event)
+        ActionErrorHost(errorMessage) {
+            ZStack(alignment: .topTrailing) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        SkeletonHandoff(isLoading: isLoading && event == nil) {
+                            EventCardSkeletonView(count: 3)
+                        } content: {
+                            if let event {
+                                loadedDashboardContent(for: event)
+                            }
                         }
                     }
+                    .padding(16)
                 }
-                .padding(16)
-            }
-            .background(HineniTheme.background.ignoresSafeArea())
+                .background(HineniTheme.background.ignoresSafeArea())
 
-            if showQuickActionsMenu, let event {
-                quickActionsOverlay(for: event)
+                if showQuickActionsMenu, let event {
+                    quickActionsOverlay(for: event)
+                }
             }
-        }
-        .navigationTitle(event?.name ?? "Event Dashboard")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 12) {
-                    if caps.canManage && scopeFilter == nil {
-                        Button {
-                            showEditSheet = true
-                        } label: {
-                            Image(systemName: "pencil")
+            .navigationTitle(event?.name ?? "Event Dashboard")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 12) {
+                        if caps.canManage && scopeFilter == nil {
+                            Button {
+                                showEditSheet = true
+                            } label: {
+                                Image(systemName: "pencil")
+                            }
+                            .accessibilityLabel("Edit Event")
                         }
-                        .accessibilityLabel("Edit Event")
-                    }
-                    if event != nil {
-                        Button {
-                            showQuickActionsMenu.toggle()
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
+                        if event != nil {
+                            Button {
+                                showQuickActionsMenu.toggle()
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                            }
+                            .accessibilityLabel("Event Quick Actions")
                         }
-                        .accessibilityLabel("Event Quick Actions")
                     }
                 }
             }
-        }
-        .refreshable {
-            await loadAll()
-        }
-        .task {
-            let realtimeTask = SupabaseRealtimeClient.subscribe(
-                topicSuffix: "dashboard:\(eventId)",
-                postgresChanges: [
-                    ["event": "*", "schema": "public", "table": "checkin_records", "filter": "event_id=eq.\(eventId)"],
-                    ["event": "UPDATE", "schema": "public", "table": "checkin_events", "filter": "id=eq.\(eventId)"],
-                ],
-                debounceMs: 800
-            ) {
-                Task { await refreshStatsOnly() }
+            .refreshable {
+                await loadAll()
             }
-            defer { realtimeTask.cancel() }
+            .task {
+                let realtimeTask = SupabaseRealtimeClient.subscribe(
+                    topicSuffix: "dashboard:\(eventId)",
+                    postgresChanges: [
+                        ["event": "*", "schema": "public", "table": "checkin_records", "filter": "event_id=eq.\(eventId)"],
+                        ["event": "UPDATE", "schema": "public", "table": "checkin_events", "filter": "id=eq.\(eventId)"],
+                    ],
+                    debounceMs: 800
+                ) {
+                    Task { await refreshStatsOnly() }
+                }
+                defer { realtimeTask.cancel() }
 
-            await loadAll()
-            while !Task.isCancelled {
-                // Counting a large roster is the most expensive read in the app, so
-                // only the people running the event get the fast refresh.
-                let seconds: Double = event?.created_by_id == appState.currentUser?.userId ? 8
-                    : caps.canManage ? 15 : 60
-                let intervalNs = UInt64(seconds * Double.random(in: 0.85...1.15) * 1_000_000_000)
-                try? await Task.sleep(nanoseconds: intervalNs)
-                guard !Task.isCancelled else { break }
-                if event?.effectiveStatus() == .ACTIVE {
-                    await refreshStatsOnly()
+                await loadAll()
+                while !Task.isCancelled {
+                    // Counting a large roster is the most expensive read in the app, so
+                    // only the people running the event get the fast refresh.
+                    let seconds: Double = event?.created_by_id == appState.currentUser?.userId ? 8
+                        : caps.canManage ? 15 : 60
+                    let intervalNs = UInt64(seconds * Double.random(in: 0.85...1.15) * 1_000_000_000)
+                    try? await Task.sleep(nanoseconds: intervalNs)
+                    guard !Task.isCancelled else { break }
+                    if event?.effectiveStatus() == .ACTIVE {
+                        await refreshStatsOnly()
+                    }
                 }
             }
-        }
-        .onChange(of: appState.activeHat?.key) { _ in
-            Task { await loadAll() }
-        }
-        .sheet(isPresented: $showRoleSwitcher) {
-            RoleSwitcherSheet()
-        }
-        .sheet(isPresented: $showQRDisplay) {
-            NavigationStack {
-                QRDisplayView(initialEventId: eventId)
+            .onChange(of: appState.eventHatKeys[eventId]) { _ in
+                Task { await loadAll() }
             }
-        }
-        .navigationDestination(isPresented: $showCheckIn) {
-            if let event {
-                CheckInView(event: event) {
-                    Task { await loadAll() }
-                }
+            // The full set of roles can arrive a moment after sign-in.
+            .onChange(of: appState.availableHats.map(\.key)) { _ in
+                Task { await loadAll() }
             }
-        }
-        .sheet(isPresented: $showEditSheet) {
-            if let event {
+            .sheet(isPresented: $showRoleSwitcher) {
+                RoleSwitcherSheet(event: (eventId, eventHat?.key))
+            }
+            .sheet(isPresented: $showQRDisplay) {
                 NavigationStack {
-                    EventEditView(event: event) { updated in
-                        self.event = updated
+                    QRDisplayView(initialEventId: eventId)
+                }
+            }
+            .navigationDestination(isPresented: $showCheckIn) {
+                if let event {
+                    CheckInView(event: event) {
                         Task { await loadAll() }
                     }
                 }
             }
-        }
-        .sheet(isPresented: $showDeleteSheet) {
-            NavigationStack {
-                Form {
-                    Section {
-                        Text("This permanently deletes the event and all attendance records. Type DELETE to confirm.")
-                            .font(.subheadline)
-                            .foregroundStyle(HineniTheme.mutedForeground)
-                        TextField("Type DELETE", text: $deleteConfirmText)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                    }
-                    Section {
-                        HoldToConfirmButton(
-                            title: "Hold to Delete Permanently",
-                            holdingTitle: "Deleting event…",
-                            systemImage: "trash.fill",
-                            tint: HineniTheme.absent,
-                            isDisabled: deleteConfirmText.trimmingCharacters(in: .whitespaces) != "DELETE"
-                        ) {
-                            showDeleteSheet = false
-                            Task { await deleteEventNow() }
+            .sheet(isPresented: $showEditSheet) {
+                if let event {
+                    NavigationStack {
+                        EventEditView(event: event) { updated in
+                            self.event = updated
+                            Task { await loadAll() }
                         }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
                     }
                 }
+            }
+            .sheet(isPresented: $showDeleteSheet) {
+                NavigationStack {
+                    Form {
+                        Section {
+                            Text("This permanently deletes the event and all attendance records. Type DELETE to confirm.")
+                                .font(.subheadline)
+                                .foregroundStyle(HineniTheme.mutedForeground)
+                            TextField("Type DELETE", text: $deleteConfirmText).autocorrectionDisabled().submitLabel(.done)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                        }
+                        Section {
+                            HoldToConfirmButton(
+                                title: "Hold to Delete Permanently",
+                                holdingTitle: "Deleting event…",
+                                systemImage: "trash.fill",
+                                tint: HineniTheme.absent,
+                                isDisabled: deleteConfirmText.trimmingCharacters(in: .whitespaces) != "DELETE"
+                            ) {
+                                showDeleteSheet = false
+                                Task { await deleteEventNow() }
+                            }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                        }
+                    }
+                    .environment(\.actionErrors, ActionErrors()) // errors belong to the button that opened this sheet
                 .navigationTitle("Delete Event")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showDeleteSheet = false }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { showDeleteSheet = false }
+                        }
                     }
                 }
             }
-        }
-        .alert("Unlock PIN entry?", isPresented: $showResetPinAlert) {
-            Button("Unlock") {
-                Task { await unlockPinEntry() }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds.")
-        }
-        .sheet(isPresented: $showEndConfirm) {
-            NavigationStack {
-                VStack(spacing: 16) {
-                    BannerAlert(
-                        kind: .warning,
-                        title: "End Event Now?",
-                        message: "Members will no longer be able to scan QR codes or enter PINs to check in."
-                    )
-                    HoldToConfirmButton(
-                        title: "Hold to End Event",
-                        holdingTitle: "Ending event…",
-                        systemImage: "stop.circle.fill",
-                        tint: HineniTheme.absent
-                    ) {
-                        showEndConfirm = false
-                        Task { await endEventNow() }
-                    }
-                    Spacer()
+            .alert("Unlock PIN entry?", isPresented: $showResetPinAlert) {
+                Button("Unlock") {
+                    Task { await unlockPinEntry() }
                 }
-                .padding(20)
-                .background(HineniTheme.background.ignoresSafeArea())
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds.")
+            }
+            .sheet(isPresented: $showEndConfirm) {
+                NavigationStack {
+                    VStack(spacing: 16) {
+                        BannerAlert(
+                            kind: .warning,
+                            title: "End Event Now?",
+                            message: "Members will no longer be able to scan QR codes or enter PINs to check in."
+                        )
+                        HoldToConfirmButton(
+                            title: "Hold to End Event",
+                            holdingTitle: "Ending event…",
+                            systemImage: "stop.circle.fill",
+                            tint: HineniTheme.absent
+                        ) {
+                            showEndConfirm = false
+                            Task { await endEventNow() }
+                        }
+                        Spacer()
+                    }
+                    .padding(20)
+                    .background(HineniTheme.background.ignoresSafeArea())
+                    .environment(\.actionErrors, ActionErrors()) // errors belong to the button that opened this sheet
                 .navigationTitle("End Event")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showEndConfirm = false }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { showEndConfirm = false }
+                        }
                     }
                 }
+                .presentationDetents([.height(250)])
             }
-            .presentationDetents([.height(250)])
         }
     }
 
@@ -251,9 +261,7 @@ struct EventDashboardView: View {
 
             titleAndScopeSwitcher(event)
 
-            if let errorMessage {
-                BannerAlert(kind: .error, message: errorMessage)
-            }
+            ScreenError(errorMessage)
 
             if caps.canCheckIn && !isCheckedIn && event.effectiveStatus() == .ACTIVE {
                 HineniPrimaryButton(title: "Check In Now", systemImage: "qrcode.viewfinder") {
@@ -394,7 +402,7 @@ struct EventDashboardView: View {
                     showRoleSwitcher = true
                 } label: {
                     HStack(spacing: 6) {
-                        Text(appState.activeHat?.displayName ?? "Switch Role")
+                        Text(eventHat?.displayName ?? "Switch Role")
                             .font(.caption.weight(.semibold))
                         Image(systemName: "chevron.down")
                             .font(.caption2.weight(.bold))
@@ -672,7 +680,7 @@ struct EventDashboardView: View {
                 }
 
                 if appState.currentUser?.isSuperAdmin == true || isCreator {
-                    Button(role: .destructive) {
+                    ErrorButton(role: .destructive) {
                         deleteConfirmText = ""
                         showDeleteSheet = true
                     } label: {
@@ -694,17 +702,22 @@ struct EventDashboardView: View {
             let loadedEvent = try await SupabaseClient.shared.getEvent(eventId: eventId)
             event = loadedEvent
             if let user = appState.currentUser {
-                entry = try await SupabaseClient.shared.getEventEntryState(
+                let chosenKey = appState.eventHatKeys[eventId]
+                let role = try await SupabaseClient.shared.resolveEventRole(
                     eventId: eventId,
-                    memberIds: EventCaps.candidateMemberIds(user: user),
-                    email: user.email,
-                    hatLevel: appState.activeHat?.level.rawValue,
-                    hatId: appState.activeHat?.churchId
+                    user: user,
+                    hats: appState.availableHats,
+                    focusedHat: appState.activeHat,
+                    chosenKey: chosenKey
                 )
+                // A different role was picked meanwhile; that load has the right answer.
+                guard chosenKey == appState.eventHatKeys[eventId] else { return }
+                eventHat = role.hat
+                entry = role.entry
             }
             await refreshStatsOnly()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -788,7 +801,7 @@ struct EventDashboardView: View {
             }
             appState.showToast(resume ? "Event resumed" : "Event paused", kind: .success)
         } catch {
-            appState.showToast(error.localizedDescription, kind: .error)
+            appState.showToast(error.userMessage, kind: .error)
         }
     }
 
@@ -810,7 +823,7 @@ struct EventDashboardView: View {
             }
             appState.showToast("Extended by \(minutes) minutes", kind: .success)
         } catch {
-            appState.showToast(error.localizedDescription, kind: .error)
+            appState.showToast(error.userMessage, kind: .error)
         }
     }
 
@@ -827,7 +840,7 @@ struct EventDashboardView: View {
             }
             appState.showToast("PIN entry unlocked", kind: .success)
         } catch {
-            appState.showToast(error.localizedDescription, kind: .error)
+            appState.showToast(error.userMessage, kind: .error)
         }
     }
 
@@ -846,7 +859,7 @@ struct EventDashboardView: View {
             }
             appState.showToast("Event ended", kind: .info)
         } catch {
-            appState.showToast(error.localizedDescription, kind: .error)
+            appState.showToast(error.userMessage, kind: .error)
         }
     }
 
@@ -859,7 +872,7 @@ struct EventDashboardView: View {
             appState.showToast("Event deleted", kind: .info)
             dismiss()
         } catch {
-            appState.showToast(error.localizedDescription, kind: .error)
+            appState.showToast(error.userMessage, kind: .error)
         }
     }
 }

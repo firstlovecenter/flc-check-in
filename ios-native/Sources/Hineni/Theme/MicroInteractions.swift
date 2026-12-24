@@ -72,6 +72,7 @@ struct SquashToggle: View {
 
 struct HoldToConfirmButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.actionErrors) private var errors
 
     let title: String
     var holdingTitle: String? = nil
@@ -82,6 +83,7 @@ struct HoldToConfirmButton: View {
     let onConfirm: () -> Void
 
     @State private var isHolding = false
+    @State private var errorID = UUID()
     @State private var progress: CGFloat = 0
     @State private var holdTask: Task<Void, Never>? = nil
 
@@ -135,6 +137,7 @@ struct HoldToConfirmButton: View {
         .onDisappear { cancelHold() }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Press and hold to confirm")
+        .modifier(ActionErrorBelow(id: errorID))
     }
 
     private func startHold() {
@@ -147,6 +150,7 @@ struct HoldToConfirmButton: View {
             Haptics.success()
             isHolding = false
             progress = 0
+            errors.tapped(errorID)
             onConfirm()
             return
         }
@@ -162,6 +166,7 @@ struct HoldToConfirmButton: View {
                     isHolding = false
                     progress = 0
                     holdTask = nil
+                    errors.tapped(errorID)
                     onConfirm()
                     return
                 }
@@ -371,42 +376,44 @@ struct ProgressMorphButton: View {
     }
 
     var body: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Button(action: action) {
-                HStack(spacing: 8) {
-                    switch state {
-                    case .idle:
-                        if let systemImage {
-                            Image(systemName: systemImage)
+        ActionErrorSlot(action: action) { action in
+            HStack {
+                Spacer(minLength: 0)
+                Button(action: action) {
+                    HStack(spacing: 8) {
+                        switch state {
+                        case .idle:
+                            if let systemImage {
+                                Image(systemName: systemImage)
+                                    .font(.body.weight(.semibold))
+                            }
+                            Text(idleTitle)
                                 .font(.body.weight(.semibold))
+                        case .loading:
+                            ProgressView()
+                                .tint(.white)
+                            Text(loadingTitle)
+                                .font(.subheadline.weight(.semibold))
+                        case .success:
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.body.weight(.bold))
+                            Text(successTitle)
+                                .font(.subheadline.weight(.bold))
                         }
-                        Text(idleTitle)
-                            .font(.body.weight(.semibold))
-                    case .loading:
-                        ProgressView()
-                            .tint(.white)
-                        Text(loadingTitle)
-                            .font(.subheadline.weight(.semibold))
-                    case .success:
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.body.weight(.bold))
-                        Text(successTitle)
-                            .font(.subheadline.weight(.bold))
                     }
+                    .frame(maxWidth: state == .idle ? .infinity : 210)
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 18)
+                    .background(activeBackground)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: state == .idle ? 12 : 999, style: .continuous))
                 }
-                .frame(maxWidth: state == .idle ? .infinity : 210)
-                .padding(.vertical, 14)
-                .padding(.horizontal, 18)
-                .background(activeBackground)
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: state == .idle ? 12 : 999, style: .continuous))
+                .buttonStyle(MagneticButtonStyle())
+                .disabled(isDisabled || state == .loading)
+                Spacer(minLength: 0)
             }
-            .buttonStyle(MagneticButtonStyle())
-            .disabled(isDisabled || state == .loading)
-            Spacer(minLength: 0)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80), value: state)
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.80), value: state)
     }
 }
 
@@ -485,7 +492,7 @@ struct SearchExpandBar: View {
                     Image(systemName: "magnifyingglass")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.brandPink)
-                    TextField(placeholder, text: $text)
+                    TextField(placeholder, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($isFocused)
                         .font(.subheadline)
                         .submitLabel(.search)

@@ -50,6 +50,9 @@ final class AppState: ObservableObject {
     @Published var currentUser: AppUser?
     @Published var availableHats: [RoleScope] = []
     @Published var activeHat: RoleScope?
+    /// Roles picked while on a particular event, by event id. They win over the automatic
+    /// choice there and never change `activeHat`.
+    @Published var eventHatKeys: [String: String] = [:]
     @Published var isRestoringSession = true
     @Published var themePreference: ThemePreference
     @Published var toast: ToastMessage?
@@ -166,6 +169,8 @@ final class AppState: ObservableObject {
         currentUser = nil
         availableHats = []
         activeHat = nil
+        eventHatKeys = [:]
+        KeychainStore.set(nil, for: KeychainKeys.biometricSetupSkipped)
     }
 }
 #endif

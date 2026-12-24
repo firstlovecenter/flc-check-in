@@ -45,6 +45,7 @@ struct CreateEventView: View {
 
     @State private var allowQR = true
     @State private var allowPIN = true
+    @State private var allowBiometric = false
     @State private var allowManual = true
 
     @State private var recurrence: RecurrencePattern = .none
@@ -96,251 +97,256 @@ struct CreateEventView: View {
     }
 
     var body: some View {
-        Form {
-            if let errorMessage {
-                Section {
-                    BannerAlert(kind: .error, message: errorMessage)
-                }
-            }
+        ActionErrorHost(errorMessage) {
+            Form {
+                ScreenError(errorMessage, inSection: true)
 
-            Section("Event Details") {
-                TextField("Event name", text: $name)
-                TextField("Event type (optional)", text: $eventType)
-                TextField("Venue name", text: $venueName)
-                if isSuperAdmin {
-                    Toggle("Show on Public QR Display", isOn: $isPublic)
-                        .toggleStyle(SquashToggleStyle())
-                }
-            }
-
-            Section("Schedule") {
-                DatePicker("Starts", selection: $startsAt)
-                Picker("Duration", selection: $durationPreset) {
-                    ForEach(DurationPreset.allCases) { p in
-                        Text(p.rawValue).tag(p)
+                Section("Event Details") {
+                    TextField("Event name", text: $name).nameKeyboard()
+                    TextField("Event type (optional)", text: $eventType).nameKeyboard()
+                    TextField("Venue name", text: $venueName).nameKeyboard()
+                    if isSuperAdmin {
+                        Toggle("Show on Public QR Display", isOn: $isPublic)
+                            .toggleStyle(SquashToggleStyle())
                     }
                 }
-                .pickerStyle(.segmented)
 
-                if durationPreset == .custom {
-                    Stepper("Duration: \(customMinutes) min", value: $customMinutes, in: 15...1440, step: 15)
-                }
-
-                LabeledContent("Ends", value: HineniFormatting.formatShortTime(HineniDateParser.toISOString(endsAt)))
-                Stepper("Grace period: \(gracePeriodMin) min", value: $gracePeriodMin, in: 0...120, step: 5)
-            }
-
-            Section("Recurrence") {
-                Picker("Repeat", selection: $recurrence) {
-                    ForEach(RecurrencePattern.allCases) { pattern in
-                        Text(pattern.rawValue).tag(pattern)
-                    }
-                }
-                if recurrence != .none {
-                    Stepper("Occurrences: \(recurrenceCount)", value: $recurrenceCount, in: 2...12)
-                }
-            }
-
-            Section("Target Scope") {
-                if isSuperAdmin {
-                    Toggle("Target Special Group", isOn: $useSpecialGroup)
-                        .toggleStyle(SquashToggleStyle())
-                        .onChange(of: useSpecialGroup) { isGroup in
-                            isPublic = !isGroup
-                            allowedRoles = Set(availableRoleOptions)
+                Section("Schedule") {
+                    DatePicker("Starts", selection: $startsAt)
+                    Picker("Duration", selection: $durationPreset) {
+                        ForEach(DurationPreset.allCases) { p in
+                            Text(p.rawValue).tag(p)
                         }
+                    }
+                    .pickerStyle(.segmented)
 
-                    if useSpecialGroup {
-                        if specialGroups.isEmpty {
-                            Text("No special groups created yet.")
-                                .font(.caption)
-                                .foregroundStyle(HineniTheme.mutedForeground)
+                    if durationPreset == .custom {
+                        Stepper("Duration: \(customMinutes) min", value: $customMinutes, in: 15...1440, step: 15)
+                    }
+
+                    LabeledContent("Ends", value: HineniFormatting.formatShortTime(HineniDateParser.toISOString(endsAt)))
+                    Stepper("Grace period: \(gracePeriodMin) min", value: $gracePeriodMin, in: 0...120, step: 5)
+                }
+
+                Section("Recurrence") {
+                    Picker("Repeat", selection: $recurrence) {
+                        ForEach(RecurrencePattern.allCases) { pattern in
+                            Text(pattern.rawValue).tag(pattern)
+                        }
+                    }
+                    if recurrence != .none {
+                        Stepper("Occurrences: \(recurrenceCount)", value: $recurrenceCount, in: 2...12)
+                    }
+                }
+
+                Section("Target Scope") {
+                    if isSuperAdmin {
+                        Toggle("Target Special Group", isOn: $useSpecialGroup)
+                            .toggleStyle(SquashToggleStyle())
+                            .onChange(of: useSpecialGroup) { isGroup in
+                                isPublic = !isGroup
+                                allowedRoles = Set(availableRoleOptions)
+                            }
+
+                        if useSpecialGroup {
+                            if specialGroups.isEmpty {
+                                Text("No special groups created yet.")
+                                    .font(.caption)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                            } else {
+                                ForEach(specialGroups) { g in
+                                    let checked = selectedGroupIds.contains(g.id)
+                                    Button {
+                                        if checked { selectedGroupIds.remove(g.id) }
+                                        else { selectedGroupIds.insert(g.id) }
+                                    } label: {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(g.name).foregroundStyle(HineniTheme.foreground)
+                                                if let count = g.member_count {
+                                                    Text("\(count) member(s)")
+                                                        .font(.caption)
+                                                        .foregroundStyle(HineniTheme.mutedForeground)
+                                                }
+                                            }
+                                            Spacer()
+                                            Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(checked ? HineniTheme.brandPink : HineniTheme.mutedForeground)
+                                        }
+                                    }
+                                }
+                            }
                         } else {
-                            ForEach(specialGroups) { g in
-                                let checked = selectedGroupIds.contains(g.id)
+                            TextField("Search any church…", text: $churchQuery).searchKeyboard()
+                                .onChange(of: churchQuery) { q in
+                                    Task { await searchChurches(q) }
+                                }
+                            ForEach(churchResults) { ch in
                                 Button {
-                                    if checked { selectedGroupIds.remove(g.id) }
-                                    else { selectedGroupIds.insert(g.id) }
+                                    addScope(EventScopeRef(level: ch.level.rawValue, id: ch.id, name: ch.name))
                                 } label: {
                                     HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(g.name).foregroundStyle(HineniTheme.foreground)
-                                            if let count = g.member_count {
-                                                Text("\(count) member(s)")
-                                                    .font(.caption)
-                                                    .foregroundStyle(HineniTheme.mutedForeground)
-                                            }
-                                        }
+                                        Text(ch.name)
                                         Spacer()
-                                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(checked ? HineniTheme.brandPink : HineniTheme.mutedForeground)
+                                        Text(ch.level.displayName)
+                                            .font(.caption)
+                                            .foregroundStyle(HineniTheme.mutedForeground)
+                                    }
+                                }
+                            }
+                            ForEach(selectedScopes, id: \.id) { s in
+                                HStack {
+                                    StatusPill(text: "\(ScopeLevel(rawValue: s.level)?.displayName ?? s.level): \(s.name ?? s.id)", color: HineniTheme.brandPink)
+                                    Spacer()
+                                    Button(role: .destructive) {
+                                        selectedScopes.removeAll { $0.id == s.id && $0.level == s.level }
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
                                     }
                                 }
                             }
                         }
                     } else {
-                        TextField("Search any church…", text: $churchQuery)
-                            .onChange(of: churchQuery) { q in
-                                Task { await searchChurches(q) }
+                        if creatorScopes.count > 1 {
+                            Picker("Your Admin Scope", selection: $selectedAdminScope) {
+                                ForEach(creatorScopes, id: \.id) { scope in
+                                    Text("\(scope.name ?? scope.id) (\(ScopeLevel(rawValue: scope.level)?.displayName ?? scope.level))")
+                                        .tag(EventScopeRef?.some(scope))
+                                }
                             }
-                        ForEach(churchResults) { ch in
+                            .onChange(of: selectedAdminScope) { newScope in
+                                if let newScope {
+                                    Task { await loadTargetScopes(from: newScope) }
+                                }
+                            }
+                        } else if let only = selectedAdminScope {
+                            LabeledContent("Your Scope", value: "\(only.name ?? only.id) (\(ScopeLevel(rawValue: only.level)?.displayName ?? only.level))")
+                        }
+
+                        if loadingTargetScopes {
+                            HStack(spacing: 8) {
+                                ProgressView().tint(HineniTheme.brandPink)
+                                Text("Loading sub-churches…")
+                                    .font(.caption)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                            }
+                        } else if targetScopeOptions.count > 1 {
+                            Picker("Target Church", selection: $selectedTargetScope) {
+                                ForEach(targetScopeOptions, id: \.id) { opt in
+                                    Text("\(opt.name ?? opt.id) · \(ScopeLevel(rawValue: opt.level)?.displayName ?? opt.level)")
+                                        .tag(EventScopeRef?.some(opt))
+                                }
+                            }
+                            .onChange(of: selectedTargetScope) { _ in
+                                allowedRoles = Set(availableRoleOptions)
+                            }
+                        }
+                    }
+                }
+
+                if !availableRoleOptions.isEmpty && !(isSuperAdmin && useSpecialGroup) {
+                    Section("Allowed Roles") {
+                        ForEach(availableRoleOptions, id: \.self) { role in
+                            let checked = allowedRoles.contains(role)
                             Button {
-                                addScope(EventScopeRef(level: ch.level.rawValue, id: ch.id, name: ch.name))
+                                if checked { allowedRoles.remove(role) }
+                                else { allowedRoles.insert(role) }
                             } label: {
                                 HStack {
-                                    Text(ch.name)
+                                    Text(role)
+                                        .foregroundStyle(HineniTheme.foreground)
                                     Spacer()
-                                    Text(ch.level.displayName)
-                                        .font(.caption)
-                                        .foregroundStyle(HineniTheme.mutedForeground)
+                                    Image(systemName: checked ? "checkmark.square.fill" : "square")
+                                        .foregroundStyle(checked ? HineniTheme.brandPink : HineniTheme.mutedForeground)
                                 }
                             }
-                        }
-                        ForEach(selectedScopes, id: \.id) { s in
-                            HStack {
-                                StatusPill(text: "\(ScopeLevel(rawValue: s.level)?.displayName ?? s.level): \(s.name ?? s.id)", color: HineniTheme.brandPink)
-                                Spacer()
-                                Button(role: .destructive) {
-                                    selectedScopes.removeAll { $0.id == s.id && $0.level == s.level }
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    if creatorScopes.count > 1 {
-                        Picker("Your Admin Scope", selection: $selectedAdminScope) {
-                            ForEach(creatorScopes, id: \.id) { scope in
-                                Text("\(scope.name ?? scope.id) (\(ScopeLevel(rawValue: scope.level)?.displayName ?? scope.level))")
-                                    .tag(EventScopeRef?.some(scope))
-                            }
-                        }
-                        .onChange(of: selectedAdminScope) { newScope in
-                            if let newScope {
-                                Task { await loadTargetScopes(from: newScope) }
-                            }
-                        }
-                    } else if let only = selectedAdminScope {
-                        LabeledContent("Your Scope", value: "\(only.name ?? only.id) (\(ScopeLevel(rawValue: only.level)?.displayName ?? only.level))")
-                    }
-
-                    if loadingTargetScopes {
-                        HStack(spacing: 8) {
-                            ProgressView().tint(HineniTheme.brandPink)
-                            Text("Loading sub-churches…")
-                                .font(.caption)
-                                .foregroundStyle(HineniTheme.mutedForeground)
-                        }
-                    } else if targetScopeOptions.count > 1 {
-                        Picker("Target Church", selection: $selectedTargetScope) {
-                            ForEach(targetScopeOptions, id: \.id) { opt in
-                                Text("\(opt.name ?? opt.id) · \(ScopeLevel(rawValue: opt.level)?.displayName ?? opt.level)")
-                                    .tag(EventScopeRef?.some(opt))
-                            }
-                        }
-                        .onChange(of: selectedTargetScope) { _ in
-                            allowedRoles = Set(availableRoleOptions)
                         }
                     }
                 }
-            }
 
-            if !availableRoleOptions.isEmpty && !(isSuperAdmin && useSpecialGroup) {
-                Section("Allowed Roles") {
-                    ForEach(availableRoleOptions, id: \.self) { role in
-                        let checked = allowedRoles.contains(role)
-                        Button {
-                            if checked { allowedRoles.remove(role) }
-                            else { allowedRoles.insert(role) }
-                        } label: {
-                            HStack {
-                                Text(role)
+                Section("Check-In Methods") {
+                    Toggle("Rotating QR Code", isOn: $allowQR)
+                        .toggleStyle(SquashToggleStyle())
+                    Toggle("Rotating 6-Digit PIN", isOn: $allowPIN)
+                        .toggleStyle(SquashToggleStyle())
+                    Toggle("Biometric (Face ID / Fingerprint)", isOn: $allowBiometric)
+                        .toggleStyle(SquashToggleStyle())
+                    Toggle("Manual Check-In (Admin)", isOn: $allowManual)
+                        .toggleStyle(SquashToggleStyle())
+                    if allowBiometric {
+                        Text("Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do.")
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+                    if allowPIN {
+                        Text("The PIN is created automatically and changes every 15 seconds.")
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+                }
+
+                Section("Venue Geofence") {
+                    SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
+                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+
+                    Button {
+                        showMapPicker = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "map.fill")
+                                .foregroundStyle(HineniTheme.brandPink)
+                            VStack(alignment: .leading) {
+                                Text(geofenceSummary)
                                     .foregroundStyle(HineniTheme.foreground)
-                                Spacer()
-                                Image(systemName: checked ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(checked ? HineniTheme.brandPink : HineniTheme.mutedForeground)
+                                Text("Tap to set venue location & boundary on Map")
+                                    .font(.caption)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
                             }
-                        }
-                    }
-                }
-            }
-
-            Section("Check-In Methods") {
-                Toggle("Rotating QR Code", isOn: $allowQR)
-                    .toggleStyle(SquashToggleStyle())
-                Toggle("Rotating 6-Digit PIN", isOn: $allowPIN)
-                    .toggleStyle(SquashToggleStyle())
-                Toggle("Manual Check-In (Admin)", isOn: $allowManual)
-                    .toggleStyle(SquashToggleStyle())
-                if allowPIN {
-                    Text("The PIN is created automatically and changes every 15 seconds.")
-                        .font(.caption)
-                        .foregroundStyle(HineniTheme.mutedForeground)
-                }
-            }
-
-            Section("Venue Geofence") {
-                SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
-                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-
-                Button {
-                    showMapPicker = true
-                } label: {
-                    HStack {
-                        Image(systemName: "map.fill")
-                            .foregroundStyle(HineniTheme.brandPink)
-                        VStack(alignment: .leading) {
-                            Text(geofenceSummary)
-                                .foregroundStyle(HineniTheme.foreground)
-                            Text("Tap to set venue location & boundary on Map")
+                            Spacer()
+                            Image(systemName: "chevron.right")
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(HineniTheme.mutedForeground)
                     }
                 }
-            }
 
-            Section {
-                if let progressMessage {
-                    HStack(spacing: 10) {
-                        ProgressView().tint(HineniTheme.brandPink)
-                        Text(progressMessage)
-                            .font(.caption)
-                            .foregroundStyle(HineniTheme.mutedForeground)
+                Section {
+                    if let progressMessage {
+                        HStack(spacing: 10) {
+                            ProgressView().tint(HineniTheme.brandPink)
+                            Text(progressMessage)
+                                .font(.caption)
+                                .foregroundStyle(HineniTheme.mutedForeground)
+                        }
                     }
+                    ProgressMorphButton(
+                        state: submitSuccess ? .success : (isSubmitting ? .loading : .idle),
+                        idleTitle: recurrence == .none ? "Create Event" : "Create \(recurrenceCount)-Event Series",
+                        loadingTitle: progressMessage ?? "Creating Event…",
+                        successTitle: "Event Created",
+                        systemImage: "checkmark.circle.fill",
+                        isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || (!allowQR && !allowPIN && !allowBiometric && !allowManual)
+                    ) {
+                        Task { await submit() }
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
-                ProgressMorphButton(
-                    state: submitSuccess ? .success : (isSubmitting ? .loading : .idle),
-                    idleTitle: recurrence == .none ? "Create Event" : "Create \(recurrenceCount)-Event Series",
-                    loadingTitle: progressMessage ?? "Creating Event…",
-                    successTitle: "Event Created",
-                    systemImage: "checkmark.circle.fill",
-                    isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || (!allowQR && !allowPIN && !allowManual)
-                ) {
-                    Task { await submit() }
+            }
+            .navigationTitle("Create Event")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
-        }
-        .navigationTitle("Create Event")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+            .sheet(isPresented: $showMapPicker) {
+                NavigationStack {
+                    GeofenceMapPickerView(geofence: $geofence, venueName: $venueName)
+                }
             }
-        }
-        .sheet(isPresented: $showMapPicker) {
-            NavigationStack {
-                GeofenceMapPickerView(geofence: $geofence, venueName: $venueName)
+            .task {
+                await loadInitialData()
             }
-        }
-        .task {
-            await loadInitialData()
         }
     }
 
@@ -487,6 +493,7 @@ struct CreateEventView: View {
         var methods: [CheckInMethod] = []
         if allowQR { methods.append(.QR) }
         if allowPIN { methods.append(.PIN) }
+        if allowBiometric { methods.append(.BIOMETRIC) }
         if allowManual { methods.append(.MANUAL) }
 
         let rolesToUse = useGroups ? ScopeLevel.special_group.allowedRolesForScope : (allowedRoles.isEmpty ? availableRoleOptions : Array(allowedRoles))
@@ -550,7 +557,7 @@ struct CreateEventView: View {
             }
         } catch {
             Haptics.error()
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }
@@ -607,105 +614,75 @@ struct EventEditView: View {
     }
 
     var body: some View {
-        Form {
-            if let errorMessage {
-                Section { BannerAlert(kind: .error, message: errorMessage) }
-            }
+        ActionErrorHost(errorMessage) {
+            Form {
+                ScreenError(errorMessage, inSection: true)
 
-            Section("Status Controls") {
-                LabeledContent("Status", value: event.status.rawValue)
-                HStack(spacing: 10) {
-                    if event.status == .ACTIVE {
-                        HineniSecondaryButton(title: "Pause", systemImage: "pause.fill", foreground: HineniTheme.warning) {
-                            Task { await togglePause(resume: false) }
+                Section("Status Controls") {
+                    LabeledContent("Status", value: event.status.rawValue)
+                    HStack(spacing: 10) {
+                        if event.status == .ACTIVE {
+                            HineniSecondaryButton(title: "Pause", systemImage: "pause.fill", foreground: HineniTheme.warning) {
+                                Task { await togglePause(resume: false) }
+                            }
+                        } else if event.status == .PAUSED {
+                            HineniPrimaryButton(title: "Resume", systemImage: "play.fill", tint: HineniTheme.present) {
+                                Task { await togglePause(resume: true) }
+                            }
                         }
-                    } else if event.status == .PAUSED {
-                        HineniPrimaryButton(title: "Resume", systemImage: "play.fill", tint: HineniTheme.present) {
-                            Task { await togglePause(resume: true) }
-                        }
-                    }
-                    if event.status != .ENDED {
-                        HineniSecondaryButton(title: "+30 min", systemImage: "clock.badge.checkmark") {
-                            Task { await extendMinutes(30) }
-                        }
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-            }
-
-            Section("Eligible Attendees") {
-                Text("Re-probe the FLC member graph to add newly appointed leaders to this event's roster.")
-                    .font(.caption)
-                    .foregroundStyle(HineniTheme.mutedForeground)
-                HineniSecondaryButton(
-                    title: refreshingScope ? "Refreshing Roster…" : "Refresh Eligible List",
-                    systemImage: "arrow.triangle.2.circlepath"
-                ) {
-                    Task { await refreshEligibleRoster() }
-                }
-                if let refreshSummary {
-                    BannerAlert(kind: .success, message: refreshSummary)
-                }
-            }
-
-            Section("Event Details") {
-                TextField("Name", text: $name)
-                TextField("Venue", text: $venueName)
-                Toggle("Show on Public QR Display", isOn: $isPublic)
-                    .toggleStyle(SquashToggleStyle())
-            }
-
-            Section("Schedule") {
-                DatePicker("Starts", selection: $startsAt)
-                DatePicker("Ends", selection: $endsAt)
-                HStack(spacing: 8) {
-                    ForEach([30, 60, 120], id: \.self) { mins in
-                        Button("\(mins)m") {
-                            endsAt = startsAt.addingTimeInterval(Double(mins * 60))
-                        }
-                        .buttonStyle(.bordered)
-                        .font(.caption)
-                    }
-                }
-            }
-
-            Section {
-                ForEach(CheckInMethod.allCases, id: \.self) { m in
-                    let on = methods.contains(m)
-                    Button {
-                        if on { methods.remove(m) } else { methods.insert(m) }
-                    } label: {
-                        HStack {
-                            Text(m.label).foregroundStyle(HineniTheme.foreground)
-                            Spacer()
-                            Image(systemName: on ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(on ? HineniTheme.brandPink : HineniTheme.mutedForeground)
+                        if event.status != .ENDED {
+                            HineniSecondaryButton(title: "+30 min", systemImage: "clock.badge.checkmark") {
+                                Task { await extendMinutes(30) }
+                            }
                         }
                     }
-                    .disabled(isActiveLocked || event.status == .ENDED)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 }
-                if methods.contains(.PIN) {
-                    Text("The PIN is created automatically and changes every 15 seconds.")
+
+                Section("Eligible Attendees") {
+                    Text("Re-probe the FLC member graph to add newly appointed leaders to this event's roster.")
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
+                    HineniSecondaryButton(
+                        title: refreshingScope ? "Refreshing Roster…" : "Refresh Eligible List",
+                        systemImage: "arrow.triangle.2.circlepath"
+                    ) {
+                        Task { await refreshEligibleRoster() }
+                    }
+                    if let refreshSummary {
+                        BannerAlert(kind: .success, message: refreshSummary)
+                    }
                 }
-            } header: {
-                Text("Check-In Methods")
-            } footer: {
-                if isActiveLocked {
-                    Text("Pause the event to change check-in methods, allowed roles, or geofence.")
-                }
-            }
 
-            if !availableRoleOptions.isEmpty {
-                Section("Allowed Roles") {
-                    ForEach(availableRoleOptions, id: \.self) { r in
-                        let on = roles.contains(r)
+                Section("Event Details") {
+                    TextField("Name", text: $name).nameKeyboard()
+                    TextField("Venue", text: $venueName).nameKeyboard()
+                    Toggle("Show on Public QR Display", isOn: $isPublic)
+                        .toggleStyle(SquashToggleStyle())
+                }
+
+                Section("Schedule") {
+                    DatePicker("Starts", selection: $startsAt)
+                    DatePicker("Ends", selection: $endsAt)
+                    HStack(spacing: 8) {
+                        ForEach([30, 60, 120], id: \.self) { mins in
+                            Button("\(mins)m") {
+                                endsAt = startsAt.addingTimeInterval(Double(mins * 60))
+                            }
+                            .buttonStyle(.bordered)
+                            .font(.caption)
+                        }
+                    }
+                }
+
+                Section {
+                    ForEach(CheckInMethod.allCases, id: \.self) { m in
+                        let on = methods.contains(m)
                         Button {
-                            if on { roles.remove(r) } else { roles.insert(r) }
+                            if on { methods.remove(m) } else { methods.insert(m) }
                         } label: {
                             HStack {
-                                Text(r).foregroundStyle(HineniTheme.foreground)
+                                Text(m.label).foregroundStyle(HineniTheme.foreground)
                                 Spacer()
                                 Image(systemName: on ? "checkmark.square.fill" : "square")
                                     .foregroundStyle(on ? HineniTheme.brandPink : HineniTheme.mutedForeground)
@@ -713,43 +690,78 @@ struct EventEditView: View {
                         }
                         .disabled(isActiveLocked || event.status == .ENDED)
                     }
+                    if methods.contains(.BIOMETRIC) {
+                        Text("Biometric uses the Face ID or fingerprint on each person's own phone, plus their location. It doesn't prove they saw the venue screen, as QR and PIN do.")
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+                    if methods.contains(.PIN) {
+                        Text("The PIN is created automatically and changes every 15 seconds.")
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+                } header: {
+                    Text("Check-In Methods")
+                } footer: {
+                    if isActiveLocked {
+                        Text("Pause the event to change check-in methods, allowed roles, or geofence.")
+                    }
                 }
-            }
 
-            Section("Geofence") {
-                if !isActiveLocked && event.status != .ENDED {
-                    SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
-                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                if !availableRoleOptions.isEmpty {
+                    Section("Allowed Roles") {
+                        ForEach(availableRoleOptions, id: \.self) { r in
+                            let on = roles.contains(r)
+                            Button {
+                                if on { roles.remove(r) } else { roles.insert(r) }
+                            } label: {
+                                HStack {
+                                    Text(r).foregroundStyle(HineniTheme.foreground)
+                                    Spacer()
+                                    Image(systemName: on ? "checkmark.square.fill" : "square")
+                                        .foregroundStyle(on ? HineniTheme.brandPink : HineniTheme.mutedForeground)
+                                }
+                            }
+                            .disabled(isActiveLocked || event.status == .ENDED)
+                        }
+                    }
                 }
-                Button("Edit Venue Geofence on Map") {
-                    showMapPicker = true
-                }
-                .disabled(isActiveLocked || event.status == .ENDED)
-            }
 
-            Section {
-                ProgressMorphButton(
-                    state: saveSuccess ? .success : (isSaving ? .loading : .idle),
-                    idleTitle: "Save Changes",
-                    loadingTitle: "Saving…",
-                    successTitle: "Saved",
-                    systemImage: "checkmark.circle.fill"
-                ) {
-                    Task { await save() }
+                Section("Geofence") {
+                    if !isActiveLocked && event.status != .ENDED {
+                        SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
+                            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                    }
+                    Button("Edit Venue Geofence on Map") {
+                        showMapPicker = true
+                    }
+                    .disabled(isActiveLocked || event.status == .ENDED)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+
+                Section {
+                    ProgressMorphButton(
+                        state: saveSuccess ? .success : (isSaving ? .loading : .idle),
+                        idleTitle: "Save Changes",
+                        loadingTitle: "Saving…",
+                        successTitle: "Saved",
+                        systemImage: "checkmark.circle.fill"
+                    ) {
+                        Task { await save() }
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
             }
-        }
-        .navigationTitle("Edit Event")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+            .navigationTitle("Edit Event")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
             }
-        }
-        .sheet(isPresented: $showMapPicker) {
-            NavigationStack {
-                GeofenceMapPickerView(geofence: $geofence, venueName: $venueName)
+            .sheet(isPresented: $showMapPicker) {
+                NavigationStack {
+                    GeofenceMapPickerView(geofence: $geofence, venueName: $venueName)
+                }
             }
         }
     }
@@ -763,7 +775,7 @@ struct EventEditView: View {
             onSaved(updated)
             appState.showToast(resume ? "Event resumed" : "Event paused", kind: .success)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -777,7 +789,7 @@ struct EventEditView: View {
             onSaved(updated)
             appState.showToast("Extended by \(mins) minutes", kind: .success)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -801,7 +813,7 @@ struct EventEditView: View {
                 ? "Added \(added) new eligible leader(s) (total \(total))."
                 : "Eligible list is up to date (\(total) leaders)."
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -853,7 +865,7 @@ struct EventEditView: View {
             try? await Task.sleep(nanoseconds: 250_000_000)
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

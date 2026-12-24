@@ -13,7 +13,7 @@ enum SupabaseError: LocalizedError {
         switch self {
         case .notConfigured: return "Supabase URL/key not configured. Run scripts/sync-config.sh before building."
         case .rpcError(let msg): return msg
-        case .httpError(let code, let msg): return "Database error (\(code)): \(msg)"
+        case .httpError(_, let msg): return msg
         }
     }
 }
@@ -224,17 +224,22 @@ actor SupabaseClient {
     /// Sends a check-in, waiting and retrying when it got no answer or the server
     /// was too busy. Safe because submit_checkin is idempotent. The random
     /// waits keep a crowd that failed together from retrying together.
-    private func sendCheckIn(_ name: String, params: [String: Any]) async throws -> [String: Any]? {
+    private func sendCheckIn(_ name: String, params: [String: Any], root: String) async throws -> [String: Any]? {
         for maxWaitSeconds in [1.0, 3.0] {
             do {
-                return try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
+                return try await postCheckIn(name, params: params, root: root)
             } catch {
                 guard isTransientNetworkError(error) || isServerBusy(error) else { throw error }
                 let wait = maxWaitSeconds * Double.random(in: 0.4...1.0)
                 try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
             }
         }
-        return try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
+        return try await postCheckIn(name, params: params, root: root)
+    }
+
+    private func postCheckIn(_ name: String, params: [String: Any], root: String) async throws -> [String: Any]? {
+        let (data, _) = try await restRequest(path: name, method: "POST", body: params, retries: 0, root: root)
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
     private func isServerBusy(_ error: Error) -> Bool {
@@ -243,14 +248,19 @@ actor SupabaseClient {
     }
 
     /// Runs a check-in RPC, renewing the identity token once if the server asks.
-    private func checkInRPC(_ name: String, params: [String: Any], retrying: Bool = true) async throws -> [String: Any]? {
+    private func checkInRPC(
+        _ name: String,
+        params: [String: Any],
+        retrying: Bool = true,
+        root: String = "rest/v1/rpc"
+    ) async throws -> [String: Any]? {
         let first = retrying
-            ? try await sendCheckIn(name, params: params)
-            : try await rpcJSON(name, params: params, retries: 0) as? [String: Any]
+            ? try await sendCheckIn(name, params: params, root: root)
+            : try await postCheckIn(name, params: params, root: root)
         guard first?["reason"] as? String == "identity_required", await renewIdentity() else {
             return first
         }
-        return try await sendCheckIn(name, params: params)
+        return try await sendCheckIn(name, params: params, root: root)
     }
 
     @discardableResult
@@ -330,7 +340,8 @@ actor SupabaseClient {
         queryItems: [URLQueryItem] = [],
         body: Any? = nil,
         extraHeaders: [String: String] = [:],
-        retries: Int = 1
+        retries: Int = 1,
+        root: String = "rest/v1"
     ) async throws -> (Data, HTTPURLResponse) {
         let bodyData = try body.map { try JSONSerialization.data(withJSONObject: $0) }
         return try await restRequestRawBody(
@@ -339,7 +350,8 @@ actor SupabaseClient {
             queryItems: queryItems,
             bodyData: bodyData,
             extraHeaders: extraHeaders,
-            retries: retries
+            retries: retries,
+            root: root
         )
     }
 
@@ -349,10 +361,11 @@ actor SupabaseClient {
         queryItems: [URLQueryItem] = [],
         bodyData: Data? = nil,
         extraHeaders: [String: String] = [:],
-        retries: Int = 1
+        retries: Int = 1,
+        root: String = "rest/v1"
     ) async throws -> (Data, HTTPURLResponse) {
         guard AppConfig.isSupabaseConfigured else { throw SupabaseError.notConfigured }
-        var comps = URLComponents(string: "\(AppConfig.supabaseURL)/rest/v1/\(path)")!
+        var comps = URLComponents(string: "\(AppConfig.supabaseURL)/\(root)/\(path)")!
         if !queryItems.isEmpty {
             comps.queryItems = queryItems
         }
@@ -614,6 +627,12 @@ actor SupabaseClient {
         }
     }
 
+    /// A church's own id plus every church above it; empty when the tree does not know it.
+    func getChurchAncestorIds(level: String, id: String) async throws -> [String] {
+        let rows = try await rpcJSON("get_ancestor_scopes", params: ["p_level": level, "p_id": id])
+        return (rows as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+    }
+
     func setEventScopes(eventId: String, scopes: [EventScopeRef]) async throws {
         let payload = scopes.map { ["level": $0.level, "id": $0.id, "name": $0.name ?? NSNull()] as [String: Any] }
         let res = try await rpcJSON("set_event_scopes", params: [
@@ -700,8 +719,25 @@ actor SupabaseClient {
         lng: Double,
         fingerprint: String,
         qrToken: String? = nil,
-        pinPlain: String? = nil
+        pinPlain: String? = nil,
+        biometric: BiometricProof? = nil
     ) async -> SubmitCheckInResult {
+        if let biometric {
+            return await checkInResult("biometric-checkin", params: [
+                "event_id": eventId,
+                "member_id": memberId,
+                "member_name": memberName ?? NSNull(),
+                "member_role": memberRole ?? NSNull(),
+                "member_unit": memberUnit ?? NSNull(),
+                "fingerprint": fingerprint,
+                "lat": biometric.lat,
+                "lng": biometric.lng,
+                "nonce": biometric.nonce,
+                "public_key": biometric.publicKey,
+                "signature": biometric.signature,
+                "platform": "ios",
+            ], root: "functions/v1").result
+        }
         let params: [String: Any] = [
             "p_event_id": eventId,
             "p_member_id": memberId,
@@ -715,11 +751,46 @@ actor SupabaseClient {
             "p_qr_token": qrToken ?? NSNull(),
             "p_pin_plain": pinPlain ?? NSNull(),
         ]
+        return await checkInResult("submit_checkin", params: params).result
+    }
+
+    /// Nil when the server can't say.
+    func biometricStatus(fingerprint: String) async -> BiometricStatus? {
+        guard let dict = try? await checkInRPC("biometric_status", params: ["p_fingerprint": fingerprint], root: "rest/v1/rpc"),
+              dict["ok"] as? Bool == true else { return nil }
+        return BiometricStatus(
+            registered: dict["registered"] as? Bool ?? false,
+            otherPhone: dict["other_phone"] as? Bool ?? false,
+            otherMember: dict["other_member"] as? Bool ?? false
+        )
+    }
+
+    func enrolBiometric(memberId: String, fingerprint: String, nonce: String, publicKey: String, signature: String) async -> SubmitCheckInResult {
+        await checkInResult("biometric-checkin", params: [
+            "action": "enrol",
+            "member_id": memberId,
+            "fingerprint": fingerprint,
+            "nonce": nonce,
+            "public_key": publicKey,
+            "signature": signature,
+            "platform": "ios",
+        ], root: "functions/v1").result
+    }
+
+    /// A one-time code which a Face ID or Touch ID match then signs. No event means setting up the phone.
+    /// `nonce` is nil when the server refused; `result` then holds the reason.
+    func biometricChallenge(eventId: String?, fingerprint: String) async -> (nonce: String?, result: SubmitCheckInResult) {
+        await checkInResult("biometric_challenge", params: ["p_event_id": eventId ?? NSNull(), "p_fingerprint": fingerprint])
+    }
+
+    private func checkInResult(
+        _ name: String, params: [String: Any], root: String = "rest/v1/rpc"
+    ) async -> (nonce: String?, result: SubmitCheckInResult) {
         do {
-            guard let dict = try await checkInRPC("submit_checkin", params: params) else {
-                return SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response")
+            guard let dict = try await checkInRPC(name, params: params, root: root) else {
+                return (nil, SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response"))
             }
-            return SubmitCheckInResult(
+            return (dict["nonce"] as? String, SubmitCheckInResult(
                 ok: dict["ok"] as? Bool ?? false,
                 reason: dict["reason"] as? String,
                 recordId: (dict["record_id"] as? String) ?? ((dict["record"] as? [String: Any])?["id"] as? String),
@@ -730,9 +801,9 @@ actor SupabaseClient {
                 claimedByName: dict["claimed_by_name"] as? String,
                 status: dict["status"] as? String,
                 detail: dict["detail"] as? String
-            )
+            ))
         } catch {
-            return SubmitCheckInResult(ok: false, reason: "rpc_error", error: error.localizedDescription)
+            return (nil, SubmitCheckInResult(ok: false, reason: "rpc_error", error: error.userMessage))
         }
     }
 
@@ -779,7 +850,7 @@ actor SupabaseClient {
         } catch SupabaseError.httpError(404, _) {
             // RPC not deployed yet: use the legacy insert below.
         } catch {
-            return SubmitCheckInResult(ok: false, reason: "db_error", error: error.localizedDescription)
+            return SubmitCheckInResult(ok: false, reason: "db_error", error: error.userMessage)
         }
 
         let body: [String: Any] = [
@@ -814,7 +885,7 @@ actor SupabaseClient {
             }
             return SubmitCheckInResult(ok: false, reason: "db_error", error: msg)
         } catch {
-            return SubmitCheckInResult(ok: false, reason: "db_error", error: error.localizedDescription)
+            return SubmitCheckInResult(ok: false, reason: "db_error", error: error.userMessage)
         }
     }
 
@@ -1208,14 +1279,16 @@ actor SupabaseClient {
     /// Refreshes the signed-in member's own profile. The server takes email, roles
     /// and churches from the token and the synced tree; only display fields are sent.
     func syncOwnProfile(_ row: MemberProfileUpsert) async throws {
+        // Typed on its own: nested in the call, this literal is very slow to type-check.
+        let display: [String: Any] = [
+            "title": (row.title as Any?) ?? NSNull(),
+            "first_name": (row.first_name as Any?) ?? NSNull(),
+            "last_name": (row.last_name as Any?) ?? NSNull(),
+            "phone": (row.phone as Any?) ?? NSNull(),
+            "picture_url": (row.picture_url as Any?) ?? NSNull(),
+        ]
         do {
-            let res = try await rpcJSON("sync_own_profile", params: ["p_display": [
-                "title": (row.title as Any?) ?? NSNull(),
-                "first_name": (row.first_name as Any?) ?? NSNull(),
-                "last_name": (row.last_name as Any?) ?? NSNull(),
-                "phone": (row.phone as Any?) ?? NSNull(),
-                "picture_url": (row.picture_url as Any?) ?? NSNull(),
-            ]]) as? [String: Any]
+            let res = try await rpcJSON("sync_own_profile", params: ["p_display": display]) as? [String: Any]
             if res?["ok"] as? Bool == true { return }
         } catch SupabaseError.httpError(404, _) {
             // Not deployed yet: fall through to the direct write.

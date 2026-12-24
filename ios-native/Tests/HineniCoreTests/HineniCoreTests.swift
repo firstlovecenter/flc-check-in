@@ -159,6 +159,48 @@ final class HineniCoreTests: XCTestCase {
         XCTAssertFalse(superViewerCaps.canCheckIn)
     }
 
+    func testPicksTheBestRoleForAnEvent() {
+        let user = AppUser(userId: "u1")
+        func role(
+            _ source: RoleScopeSource, _ level: ScopeLevel, _ id: String, _ relation: ScopeRelation,
+            inside: Bool = false, verified: Bool = true, eventLevel: String = "stream"
+        ) -> EventRole {
+            EventRole(
+                hat: RoleScope(source: source, level: level, churchId: id, name: id),
+                entry: EventEntryState(
+                    found: true, eventStatus: "ACTIVE", scopeLevel: eventLevel, scopeChurchId: "s1",
+                    scopeChurchName: nil, checkinOpen: true, eligibleForCheckin: true, alreadyCheckedIn: false,
+                    scopeRelation: relation, scopeRelationVerified: verified
+                ),
+                inside: inside
+            )
+        }
+        func pick(_ options: [EventRole]) -> String? {
+            EventCaps.pickEventRole(user: user, options: options, focusedKey: options.first?.hat?.key)?.hat?.key
+        }
+        let bacenta = role(.leader, .bacenta, "b1", .descendant, inside: true)
+
+        XCTAssertEqual(
+            pick([bacenta, role(.leader, .stream, "s1", .exact), role(.admin, .stream, "s1", .exact)]),
+            "admin:stream:s1"
+        )
+        XCTAssertEqual(pick([bacenta, role(.admin, .campus, "x1", .unrelated)]), "leader:bacenta:b1")
+        XCTAssertEqual(pick([bacenta, role(.admin, .council, "c9", .descendant)]), "leader:bacenta:b1")
+        XCTAssertEqual(pick([bacenta, role(.leader, .council, "c1", .descendant, inside: true)]), "leader:council:c1")
+        XCTAssertEqual(
+            pick([role(.leader, .stream, "s1", .exact), role(.leader, .oversight, "o1", .ancestor, verified: false)]),
+            "leader:stream:s1"
+        )
+        XCTAssertEqual(
+            pick([
+                role(.leader, .bacenta, "b1", .exact, eventLevel: "special_group"),
+                role(.admin, .stream, "s1", .exact, eventLevel: "special_group"),
+            ]),
+            "leader:bacenta:b1"
+        )
+        XCTAssertNil(pick([]))
+    }
+
     // MARK: - CSVExporter Tests
 
     func testCSVExporterEscapesCommasAndQuotes() {
@@ -362,5 +404,51 @@ final class HineniCoreTests: XCTestCase {
         XCTAssertTrue(hats.contains(where: { $0.churchId == "g-1" && $0.level == .governorship && $0.source == .leader }))
         XCTAssertTrue(hats.contains(where: { $0.churchId == "s-1" && $0.level == .stream && $0.source == .admin }))
         XCTAssertTrue(hats.contains(where: { $0.churchId == "d-1" && $0.level == .denomination && $0.source == .admin }))
+    }
+
+    // MARK: - Place search, biometric check-in, error text
+
+    func testReadsCoordinatesAndMapLinks() {
+        let pin = PlaceSearch.parseCoordinates("5.6037, -0.1870")
+        XCTAssertEqual(pin?.lat, 5.6037)
+        XCTAssertEqual(pin?.lng, -0.187)
+        let link = PlaceSearch.parseCoordinates("https://www.google.com/maps/place/X/@5.60,-0.20,17z/data=!3m1!3d5.6223!4d-0.1734")
+        XCTAssertEqual(link?.lat, 5.6223)
+        for name in ["Accra Mall", "37 Military Hospital", "95.0, 10.0", "https://maps.app.goo.gl/abc"] {
+            XCTAssertNil(PlaceSearch.parseCoordinates(name), name)
+        }
+    }
+
+    func testParsesPhotonAndDropsDuplicates() throws {
+        func feature(_ lng: String) -> String {
+            """
+            {"properties":{"name":"Accra Mall","district":"East Legon","city":"Accra","country":"Ghana"},"geometry":{"coordinates":[\(lng),5.6223]}}
+            """
+        }
+        let body = "{\"features\":[\(feature("-0.1734")),\(feature("-0.1735"))]}"
+        XCTAssertEqual(
+            try PlaceSearch.parsePhoton(Data(body.utf8)),
+            [Place(name: "Accra Mall", address: "East Legon, Accra, Ghana", lat: 5.6223, lng: -0.1734)]
+        )
+    }
+
+    func testSignsTheTextTheServerExpects() {
+        XCTAssertEqual(
+            BiometricProof(nonce: "n1", lat: 5.6037, lng: -0.187).message(eventId: "e1", memberId: "m1", fingerprint: "f1"),
+            "hineni-biometric-v1\nn1\ne1\nm1\nf1\n5.6037000\n-0.1870000"
+        )
+    }
+
+    func testSignsTheEnrolmentTextTheServerExpects() {
+        XCTAssertEqual(BiometricProof.enrolmentMessage(nonce: "n1", memberId: "m1", fingerprint: "f1"), "hineni-biometric-v1\nn1\nenrol\nm1\nf1\n\n")
+    }
+
+    func testErrorsNeverNameTheServer() {
+        let error = NSError(domain: "x", code: 1, userInfo: [NSLocalizedDescriptionKey: "failed https://abc.supabase.co/rest"])
+        XCTAssertFalse(error.userMessage.contains("supabase"))
+        let database = NSError(domain: "x", code: 1, userInfo: [NSLocalizedDescriptionKey: "new row for relation \"checkin_events\" violates check constraint \"x\""])
+        XCTAssertEqual(database.userMessage, "Something went wrong. Please try again.")
+        let readable = NSError(domain: "x", code: 1, userInfo: [NSLocalizedDescriptionKey: "Only an admin can edit this event"])
+        XCTAssertEqual(readable.userMessage, "Only an admin can edit this event")
     }
 }

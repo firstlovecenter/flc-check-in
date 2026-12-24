@@ -16,6 +16,7 @@ struct RootView: View {
                         SplashView()
                     } else if appState.currentUser != nil {
                         MainTabView()
+                            .offersBiometricSetup()
                     } else {
                         LoginView()
                     }

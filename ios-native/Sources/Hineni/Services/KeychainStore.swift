@@ -7,6 +7,7 @@ enum KeychainKeys {
     static let accessToken = "flc.accessToken"
     static let churchContext = "flc.churchContext"
     static let activeRoleScopeKey = "flc.activeRoleScopeKey"
+    static let biometricSetupSkipped = "hineni.biometricSetupSkipped"
     static let installId = "flc.checkin.installId"
     static let deviceFingerprint = "flc.checkin.fp.v1"
     static let supabaseMintedToken = "flc.sbAccessToken"

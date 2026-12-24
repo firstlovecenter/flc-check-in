@@ -657,7 +657,7 @@ struct HomeView: View {
             )
             await refreshHeroCheckInStatus(user: currentUser)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
 
         if await hydrationTask {
@@ -707,14 +707,14 @@ struct HomeView: View {
         defer { routingEventId = nil }
 
         do {
-            let entry = try await SupabaseClient.shared.getEventEntryState(
+            let role = try await SupabaseClient.shared.resolveEventRole(
                 eventId: event.id,
-                memberIds: EventCaps.candidateMemberIds(user: user),
-                email: user.email,
-                hatLevel: appState.activeHat?.level.rawValue,
-                hatId: appState.activeHat?.churchId
+                user: user,
+                hats: appState.availableHats,
+                focusedHat: appState.activeHat,
+                chosenKey: appState.eventHatKeys[event.id]
             )
-            let route = EventCaps.resolveEventEntryRoute(user: user, hat: appState.activeHat, entry: entry)
+            let route = EventCaps.resolveEventEntryRoute(user: user, hat: role.hat, entry: role.entry)
             switch route {
             case .checkin:
                 navigationPath.append(.checkIn(event))
@@ -810,6 +810,9 @@ struct EventCardView: View {
 }
 
 struct RoleSwitcherSheet: View {
+    /// Set on an event page: shows and changes the role for that event only.
+    var event: (id: String, hatKey: String?)?
+
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
 
@@ -822,7 +825,9 @@ struct RoleSwitcherSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Choose which leadership or admin role you are acting under. Check-in eligibility and dashboards adapt to the selected church & role.")
+                    Text(event == nil
+                        ? "Choose which leadership or admin role you are acting under. Check-in eligibility and dashboards adapt to the selected church & role."
+                        : "Choose the role to use for this event. Your Church in Focus stays the same.")
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
 
@@ -830,9 +835,13 @@ struct RoleSwitcherSheet: View {
                         ForEach(appState.availableHats, id: \.key) { hat in
                             ProfileRoleCardView(
                                 hat: hat,
-                                isActive: appState.activeHat?.key == hat.key
+                                isActive: (event == nil ? appState.activeHat?.key : event?.hatKey) == hat.key
                             ) {
-                                appState.selectHat(hat)
+                                if let event {
+                                    appState.eventHatKeys[event.id] = hat.key
+                                } else {
+                                    appState.selectHat(hat)
+                                }
                                 Haptics.lightTap()
                                 dismiss()
                             }
@@ -842,7 +851,7 @@ struct RoleSwitcherSheet: View {
                 .padding(16)
             }
             .background(HineniTheme.background.ignoresSafeArea())
-            .navigationTitle("Church in Focus")
+            .navigationTitle(event == nil ? "Church in Focus" : "Role for This Event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

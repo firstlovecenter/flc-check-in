@@ -353,12 +353,15 @@ public enum EventStatus: String, Codable, Sendable, Equatable {
 public enum CheckInMethod: String, Codable, Sendable, Equatable, CaseIterable {
     case QR
     case PIN
+    /// Face ID or Touch ID, checked by the phone itself.
+    case BIOMETRIC
     case MANUAL
 
     public var label: String {
         switch self {
         case .QR: return "QR Scan"
         case .PIN: return "6-Digit PIN"
+        case .BIOMETRIC: return "Biometric"
         case .MANUAL: return "Manual"
         }
     }

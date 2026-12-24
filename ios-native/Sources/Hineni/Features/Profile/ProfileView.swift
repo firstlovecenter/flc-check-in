@@ -91,6 +91,11 @@ struct ProfileView: View {
                         .frame(maxWidth: .infinity)
                     }
 
+                    PoimenSectionCard(title: "Profile Setup", systemImage: "person.crop.circle.badge.checkmark", tone: HineniTheme.brandPink) {
+                        BiometricSetupRow()
+                            .padding(10)
+                    }
+
                     PoimenSectionCard(title: "Attendance Summary", systemImage: "checkmark.seal.fill", tone: HineniTheme.present) {
                         SkeletonHandoff(isLoading: isLoadingStats) {
                             HStack(spacing: 12) {

@@ -473,53 +473,51 @@ struct AbsentActionSheet: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                Text(member.fullName)
-                    .font(.headline)
-                if !member.primaryUnitName.isEmpty {
-                    Text(member.primaryUnitName)
-                        .font(.caption)
-                        .foregroundStyle(HineniTheme.mutedForeground)
-                }
-            }
-
-            if let errorMessage {
+        ActionErrorHost(errorMessage) {
+            Form {
                 Section {
-                    BannerAlert(kind: .error, message: errorMessage)
+                    Text(member.fullName)
+                        .font(.headline)
+                    if !member.primaryUnitName.isEmpty {
+                        Text(member.primaryUnitName)
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
                 }
-            }
 
-            if canManuallyCheckIn && event.effectiveStatus() != .ENDED {
-                Section("Manual Check-In (On-Site Admin)") {
-                    TextField("Reason for manual check-in", text: $manualReason)
-                    HineniPrimaryButton(
-                        title: "Check In Manually",
-                        systemImage: "person.badge.plus",
-                        isLoading: isSaving,
-                        isDisabled: manualReason.trimmingCharacters(in: .whitespaces).isEmpty
-                    ) {
-                        Task { await submitManual() }
+                ScreenError(errorMessage, inSection: true)
+
+                if canManuallyCheckIn && event.effectiveStatus() != .ENDED {
+                    Section("Manual Check-In (On-Site Admin)") {
+                        TextField("Reason for manual check-in", text: $manualReason).submitLabel(.done)
+                        HineniPrimaryButton(
+                            title: "Check In Manually",
+                            systemImage: "person.badge.plus",
+                            isLoading: isSaving,
+                            isDisabled: manualReason.trimmingCharacters(in: .whitespaces).isEmpty
+                        ) {
+                            Task { await submitManual() }
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+                }
+
+                Section("Absence Note") {
+                    TextField("e.g., Travelling, unwell, excused", text: $absenceNote, axis: .vertical)
+                        .lineLimit(2...4)
+                    HineniSecondaryButton(title: "Save Absence Note", systemImage: "note.text") {
+                        Task { await saveNote() }
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
             }
-
-            Section("Absence Note") {
-                TextField("e.g., Travelling, unwell, excused", text: $absenceNote, axis: .vertical)
-                    .lineLimit(2...4)
-                HineniSecondaryButton(title: "Save Absence Note", systemImage: "note.text") {
-                    Task { await saveNote() }
+            .navigationTitle("Manage Member")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-        }
-        .navigationTitle("Manage Member")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
             }
         }
     }
@@ -582,7 +580,7 @@ struct AbsentActionSheet: View {
                 errorMessage = manualCheckInMessage(res)
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -611,7 +609,7 @@ struct AbsentActionSheet: View {
             await onSaved()
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

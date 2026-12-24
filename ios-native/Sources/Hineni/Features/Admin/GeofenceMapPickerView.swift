@@ -23,7 +23,10 @@ struct GeofenceMapPickerView: View {
     @State private var radiusM: Double = 100
     @State private var polygonCoords: [CLLocationCoordinate2D] = []
     @State private var searchQuery = ""
-    @State private var searchResults: [MKMapItem] = []
+    @State private var searchResults: [Place] = []
+    @State private var searchMessage: String?
+    /// Raised by the Search key to skip the typing delay; reset on each keystroke.
+    @State private var searchNow = 0
     @State private var selectedVenueId: String? = nil
     @State private var cameraRevision = 0
     @State private var showSavePrompt = false
@@ -35,35 +38,39 @@ struct GeofenceMapPickerView: View {
             VStack(spacing: 8) {
                 SearchExpandBar(
                     text: $searchQuery,
-                    placeholder: "Search venue (Apple Maps)…",
+                    placeholder: "Search place or paste coordinates",
                     collapsedLabel: "Search place or address"
                 ) {
-                    Task { await runSearch() }
+                    searchNow += 1
                 }
 
                 if !searchResults.isEmpty {
-                    List(searchResults.prefix(5), id: \.self) { item in
+                    List(Array(searchResults.enumerated()), id: \.offset) { _, place in
                         Button {
-                            let coord = item.placemark.coordinate
-                            centerCoord = coord
-                            if venueName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                               let n = item.name {
-                                venueName = n
+                            centerCoord = CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)
+                            if !place.isPin, venueName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                venueName = place.name
                             }
                             selectedVenueId = nil
                             cameraRevision += 1
                             searchResults = []
+                            searchQuery = ""
                         } label: {
                             VStack(alignment: .leading) {
-                                Text(item.name ?? "Venue").font(.subheadline.weight(.semibold))
-                                if let title = item.placemark.title {
-                                    Text(title).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                                Text(place.name).font(.subheadline.weight(.semibold))
+                                if !place.address.isEmpty {
+                                    Text(place.address).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                                 }
                             }
                         }
                     }
-                    .frame(maxHeight: 160)
+                    .frame(maxHeight: 200)
                     .listStyle(.plain)
+                } else if let searchMessage {
+                    Text(searchMessage)
+                        .font(.caption)
+                        .foregroundStyle(HineniTheme.mutedForeground)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 TabPillGlide(items: Mode.allCases, selection: $mode) { m in
@@ -140,6 +147,8 @@ struct GeofenceMapPickerView: View {
             .padding(14)
             .background(HineniTheme.card)
         }
+        .onChange(of: searchQuery) { _ in searchNow = 0 }
+        .task(id: "\(searchNow)|\(searchQuery)") { await runSearch() }
         .navigationTitle("Venue Geofence")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -183,7 +192,7 @@ struct GeofenceMapPickerView: View {
 
             if showSavePrompt {
                 HStack(spacing: 8) {
-                    TextField("Location name", text: $saveVenueTitle)
+                    TextField("Location name", text: $saveVenueTitle).nameKeyboard()
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
                     Button("Save") {
@@ -300,13 +309,48 @@ struct GeofenceMapPickerView: View {
         return nil
     }
 
+    /// Runs as the user types; a new keystroke cancels the previous search.
     private func runSearch() async {
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return }
-        let req = MKLocalSearch.Request()
-        req.naturalLanguageQuery = q
-        let response = try? await MKLocalSearch(request: req).start()
-        searchResults = response?.mapItems ?? []
+        searchMessage = nil
+        guard q.count >= PlaceSearch.minimumQuery else {
+            searchResults = []
+            return
+        }
+        if searchNow == 0 {
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if Task.isCancelled { return }
+        }
+        let center = centerCoord
+        var places: [Place] = []
+        var failed = false
+        do {
+            places = try await PlaceSearch.search(q, nearLat: center.latitude, nearLng: center.longitude)
+        } catch {
+            failed = true
+        }
+        if places.first?.isPin != true, !Task.isCancelled {
+            places = PlaceSearch.withoutDuplicates(places + (await appleMapsResults(for: q, near: center)))
+        }
+        if Task.isCancelled { return }
+        searchResults = places
+        if places.isEmpty {
+            searchMessage = failed
+                ? "Search isn't available right now. Check your internet connection and try again."
+                : "No places found. Try a nearby landmark, or paste the coordinates from Google Maps (press and hold the spot to see them)."
+        }
+    }
+
+    private func appleMapsResults(for query: String, near center: CLLocationCoordinate2D) async -> [Place] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.region = MKCoordinateRegion(center: center, latitudinalMeters: 50_000, longitudinalMeters: 50_000)
+        let items = (try? await MKLocalSearch(request: request).start())?.mapItems ?? []
+        return items.prefix(5).compactMap { item in
+            guard let name = item.name else { return nil }
+            let coordinate = item.placemark.coordinate
+            return Place(name: name, address: item.placemark.title ?? "", lat: coordinate.latitude, lng: coordinate.longitude)
+        }
     }
 
     private func applyAndClose() {

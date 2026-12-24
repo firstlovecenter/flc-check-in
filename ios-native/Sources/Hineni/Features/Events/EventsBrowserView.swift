@@ -261,7 +261,7 @@ struct EventsBrowserView: View {
                 limit: 200
             )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

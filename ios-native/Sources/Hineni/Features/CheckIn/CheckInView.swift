@@ -34,7 +34,7 @@ struct CheckInView: View {
     }
 
     private var availableMethods: [CheckInMethod] {
-        let filtered = event.allowed_check_in_methods.filter { $0 == .QR || $0 == .PIN }
+        let filtered = event.allowed_check_in_methods.filter { $0 != .MANUAL }
         return filtered.isEmpty ? [.QR, .PIN] : filtered
     }
 
@@ -44,110 +44,111 @@ struct CheckInView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                if let hardErrorMessage {
-                    HineniCard(padding: 22) {
-                        VStack(spacing: 14) {
-                            Image(systemName: "exclamationmark.octagon.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(HineniTheme.absent)
-                            Text("Cannot Check In on This Device")
-                                .font(.headline)
-                                .foregroundStyle(HineniTheme.foreground)
-                            Text(hardErrorMessage)
-                                .font(.subheadline)
-                                .foregroundStyle(HineniTheme.mutedForeground)
-                                .multilineTextAlignment(.center)
-                            HineniSecondaryButton(title: "Sign Out", systemImage: "rectangle.portrait.and.arrow.right", foreground: HineniTheme.absent) {
-                                appState.signOut()
+        ActionErrorHost(errorMessage) {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let hardErrorMessage {
+                        HineniCard(padding: 22) {
+                            VStack(spacing: 14) {
+                                Image(systemName: "exclamationmark.octagon.fill")
+                                    .font(.system(size: 40))
+                                    .foregroundStyle(HineniTheme.absent)
+                                Text("Cannot Check In on This Device")
+                                    .font(.headline)
+                                    .foregroundStyle(HineniTheme.foreground)
+                                Text(hardErrorMessage)
+                                    .font(.subheadline)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                                    .multilineTextAlignment(.center)
+                                HineniSecondaryButton(title: "Sign Out", systemImage: "rectangle.portrait.and.arrow.right", foreground: HineniTheme.absent) {
+                                    appState.signOut()
+                                }
                             }
                         }
-                    }
-                } else if isLoading {
-                    HineniCard {
-                        HStack(spacing: 12) {
-                            ProgressView().tint(HineniTheme.brandPink)
-                            Text("Preparing check-in…")
-                                .font(.subheadline)
-                                .foregroundStyle(HineniTheme.mutedForeground)
+                    } else if isLoading {
+                        HineniCard {
+                            HStack(spacing: 12) {
+                                ProgressView().tint(HineniTheme.brandPink)
+                                Text("Preparing check-in…")
+                                    .font(.subheadline)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                } else if isConfirming && didCheckInRecord == nil {
-                    HineniCard(padding: 28) {
-                        VStack(spacing: 14) {
-                            ProgressView()
-                                .scaleEffect(1.2)
-                                .tint(HineniTheme.brandPink)
-                            Text("Confirming Check-In…")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(HineniTheme.foreground)
-                            Text("Recording your attendance for \(event.name)")
-                                .font(.caption)
-                                .foregroundStyle(HineniTheme.mutedForeground)
-                                .multilineTextAlignment(.center)
+                    } else if isConfirming && didCheckInRecord == nil {
+                        HineniCard(padding: 28) {
+                            VStack(spacing: 14) {
+                                ProgressView()
+                                    .scaleEffect(1.2)
+                                    .tint(HineniTheme.brandPink)
+                                Text("Confirming Check-In…")
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(HineniTheme.foreground)
+                                Text("Recording your attendance for \(event.name)")
+                                    .font(.caption)
+                                    .foregroundStyle(HineniTheme.mutedForeground)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
-                    }
-                } else if let record = didCheckInRecord ?? existingRecord {
-                    CheckInSuccessView(
-                        event: event,
-                        record: record,
-                        canViewDashboard: canViewDashboard
-                    ) {
-                        showDashboard = true
-                    }
-                } else if let loadError {
-                    HineniCard(padding: 22) {
-                        VStack(spacing: 14) {
-                            BannerAlert(kind: .error, title: "Unable to Verify Status", message: loadError)
-                            HineniPrimaryButton(title: "Retry", systemImage: "arrow.clockwise") {
-                                Task { await loadOpenCheckIn() }
+                    } else if let record = didCheckInRecord ?? existingRecord {
+                        CheckInSuccessView(
+                            event: event,
+                            record: record,
+                            canViewDashboard: canViewDashboard
+                        ) {
+                            showDashboard = true
+                        }
+                    } else if let loadError {
+                        HineniCard(padding: 22) {
+                            VStack(spacing: 14) {
+                                BannerAlert(kind: .error, title: "Unable to Verify Status", message: loadError)
+                                HineniPrimaryButton(title: "Retry", systemImage: "arrow.clockwise") {
+                                    Task { await loadOpenCheckIn() }
+                                }
                             }
                         }
-                    }
-                } else {
-                    GeofenceGuardCard(event: event)
+                    } else {
+                        GeofenceGuardCard(event: event)
 
-                    if let errorMessage {
-                        BannerAlert(kind: .error, title: "Check-In Blocked", message: errorMessage)
-                    }
+                        ScreenError(errorMessage, title: "Check-In Blocked")
 
-                    if event.effectiveStatus() == .PAUSED {
-                        BannerAlert(kind: .warning, title: "Event Paused", message: "An administrator has temporarily paused check-in for this event.")
-                    } else if event.effectiveStatus() == .ENDED {
-                        BannerAlert(kind: .error, title: "Event Ended", message: "Check-in is closed for this event.")
-                    } else if let start = event.startsAtDate, Date() < start.addingTimeInterval(-3600) {
-                        BannerAlert(
-                            kind: .info,
-                            title: "Check-In Not Open Yet",
-                            message: "Opens 1 hour before start (\(HineniFormatting.formatShortTime(HineniDateParser.toISOString(start.addingTimeInterval(-3600)))))."
-                        )
-                    } else if isInsideFence || hasVerifiedFence {
-                        methodTabsCard
+                        if event.effectiveStatus() == .PAUSED {
+                            BannerAlert(kind: .warning, title: "Event Paused", message: "An administrator has temporarily paused check-in for this event.")
+                        } else if event.effectiveStatus() == .ENDED {
+                            BannerAlert(kind: .error, title: "Event Ended", message: "Check-in is closed for this event.")
+                        } else if let start = event.startsAtDate, Date() < start.addingTimeInterval(-3600) {
+                            BannerAlert(
+                                kind: .info,
+                                title: "Check-In Not Open Yet",
+                                message: "Opens 1 hour before start (\(HineniFormatting.formatShortTime(HineniDateParser.toISOString(start.addingTimeInterval(-3600)))))."
+                            )
+                        } else if isInsideFence || hasVerifiedFence {
+                            methodTabsCard
+                        }
                     }
                 }
+                .padding(16)
             }
-            .padding(16)
-        }
-        .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle(event.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            locationService.startUpdating()
-            await loadOpenCheckIn()
-            if isInsideFence {
-                hasVerifiedFence = true
+            .background(HineniTheme.background.ignoresSafeArea())
+            .keyboardDoneButton()
+            .navigationTitle(event.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                locationService.startUpdating()
+                await loadOpenCheckIn()
+                if isInsideFence {
+                    hasVerifiedFence = true
+                }
             }
-        }
-        .onChange(of: locationService.currentPosition) { pos in
-            if let pos, GeoMath.pointInGeofence(pos, event: event) {
-                hasVerifiedFence = true
+            .onChange(of: locationService.currentPosition) { pos in
+                if let pos, GeoMath.pointInGeofence(pos, event: event) {
+                    hasVerifiedFence = true
+                }
             }
-        }
-        .navigationDestination(isPresented: $showDashboard) {
-            EventDashboardView(eventId: event.id, initialEvent: event)
+            .navigationDestination(isPresented: $showDashboard) {
+                EventDashboardView(eventId: event.id, initialEvent: event)
+            }
         }
     }
 
@@ -178,6 +179,8 @@ struct CheckInView: View {
                         .frame(height: 290)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                } else if selectedMethod == .BIOMETRIC {
+                    biometricPanel
                 } else {
                     VStack(spacing: 16) {
                         RotatingPinDisplayCard(eventId: event.id)
@@ -190,6 +193,30 @@ struct CheckInView: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var biometricPanel: some View {
+        if BiometricKey.isAvailable {
+            Text("Confirm it's you with \(BiometricKey.name). Your face or fingerprint never leaves your phone.")
+                .font(.subheadline)
+                .foregroundStyle(HineniTheme.mutedForeground)
+                .multilineTextAlignment(.center)
+            BiometricFirstUseNote()
+            HineniPrimaryButton(
+                title: "Check In with \(BiometricKey.name)",
+                systemImage: BiometricKey.symbol,
+                isLoading: isSubmitting
+            ) {
+                Task { await submitBiometric() }
+            }
+        } else {
+            BannerAlert(
+                kind: .warning,
+                title: "Biometric Check-In Unavailable",
+                message: "\(BiometricKey.name) isn't set up or allowed for this app. Turn it on in Settings, or use another check-in method."
+            )
         }
     }
 
@@ -246,7 +273,7 @@ struct CheckInView: View {
                 selectedMethod = firstMethod
             }
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -259,6 +286,33 @@ struct CheckInView: View {
     private func submitPIN() async {
         guard !isSubmitting, pinCode.count == 6 else { return }
         await performSubmit(method: .PIN, qrToken: nil, pin: pinCode)
+    }
+
+    private func submitBiometric() async {
+        guard !isSubmitting else { return }
+        await performSubmit(method: .BIOMETRIC, qrToken: nil, pin: nil)
+    }
+
+    /// Nil when the person cancelled or it could not be confirmed; `errorMessage` then says why.
+    private func confirmBiometric(memberId: String, position: LatLng, fingerprint: String) async -> BiometricProof? {
+        let challenge = await SupabaseClient.shared.biometricChallenge(eventId: event.id, fingerprint: fingerprint)
+        guard let nonce = challenge.nonce else {
+            errorMessage = humanizeCheckInReason(challenge.result)
+            return nil
+        }
+        var proof = BiometricProof(nonce: nonce, lat: position.lat, lng: position.lng)
+        let message = proof.message(eventId: event.id, memberId: memberId, fingerprint: fingerprint)
+        switch await BiometricKey.sign(Data(message.utf8), reason: "Check in to \(event.name)") {
+        case .signed(let publicKey, let signature):
+            proof.publicKey = publicKey
+            proof.signature = signature
+            return proof
+        case .cancelled:
+            return nil
+        case .failed(let message):
+            errorMessage = message
+            return nil
+        }
     }
 
     private func performSubmit(method: CheckInMethod, qrToken: String?, pin: String?) async {
@@ -277,6 +331,14 @@ struct CheckInView: View {
             }
             let fp = DeviceFingerprint.getFingerprint()
             let memberId = entry?.snapshotMemberId ?? user.graphMemberId ?? user.userId
+            var proof: BiometricProof?
+            if method == .BIOMETRIC {
+                proof = await confirmBiometric(memberId: memberId, position: pos, fingerprint: fp)
+                guard proof != nil else {
+                    isConfirming = false
+                    return
+                }
+            }
             let res = await SupabaseClient.shared.submitCheckIn(
                 eventId: event.id,
                 memberId: memberId,
@@ -288,7 +350,8 @@ struct CheckInView: View {
                 lng: pos.lng,
                 fingerprint: fp,
                 qrToken: qrToken,
-                pinPlain: pin
+                pinPlain: pin,
+                biometric: proof
             )
 
             if res.ok {
@@ -320,7 +383,7 @@ struct CheckInView: View {
         } catch {
             Haptics.error()
             isConfirming = false
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -369,6 +432,12 @@ struct CheckInView: View {
                 return "This device was already used to check in \(by) for this event."
             }
             return "This device has already been used to check in another leader for this event."
+        case "biometric_expired", "biometric_required":
+            return "That took too long to confirm. Please try again."
+        case "biometric_failed":
+            return "Your face or fingerprint could not be verified. Please try again."
+        case "biometric_other_member":
+            return "This phone is registered to another member for biometric check-in. Use your own phone or another check-in method."
         case "identity_required":
             return "We couldn't confirm your sign-in. Try again, or log out and sign in again."
         case "identity_mismatch":

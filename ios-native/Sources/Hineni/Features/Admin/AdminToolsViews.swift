@@ -77,6 +77,7 @@ private enum ReportMethodFilter: String, CaseIterable, Identifiable {
     case all = "All"
     case qr = "QR"
     case pin = "PIN"
+    case biometric = "BIOMETRIC"
     case manual = "MANUAL"
     var id: String { rawValue }
 }
@@ -199,7 +200,7 @@ struct ReportsView: View {
                         Picker("GPS Verification", selection: $geoFilter) {
                             ForEach(ReportGeoFilter.allCases) { g in Text(g.rawValue).tag(g) }
                         }
-                        TextField("Unit contains (optional)", text: $unitContains)
+                        TextField("Unit contains (optional)", text: $unitContains).nameKeyboard()
                     }
                     Section {
                         HineniPrimaryButton(title: "Generate & Share CSV", systemImage: "square.and.arrow.up", isLoading: isExporting) {
@@ -481,8 +482,8 @@ struct SpecialGroupsView: View {
             }
         }
         .alert("New Special Group", isPresented: $showCreate) {
-            TextField("Group name", text: $newName)
-            TextField("Description (optional)", text: $newDesc)
+            TextField("Group name", text: $newName).nameKeyboard()
+            TextField("Description (optional)", text: $newDesc).submitLabel(.done)
             Button("Create") {
                 Task { await createGroup() }
             }
@@ -515,7 +516,7 @@ struct SpecialGroupDetailView: View {
     var body: some View {
         List {
             Section("Add Leader") {
-                TextField("Search FLC directory…", text: $searchQuery)
+                TextField("Search FLC directory…", text: $searchQuery).searchKeyboard()
                     .onChange(of: searchQuery) { q in
                         Task {
                             guard q.count >= 2 else { searchResults = []; return }
@@ -618,7 +619,7 @@ struct SyncMembersView: View {
             resultMessage = "Synced tree snapshot successfully (\(summary))."
         } catch {
             Haptics.error()
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

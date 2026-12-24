@@ -153,7 +153,7 @@ struct QRDisplayView: View {
             let chosen = initialEventId.flatMap { id in list.first(where: { $0.id == id })?.id } ?? list.first?.id ?? ""
             selectedEventId = chosen
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 

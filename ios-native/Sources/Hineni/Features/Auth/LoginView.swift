@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
+import HineniCore
 
 struct LoginView: View {
     @EnvironmentObject private var appState: AppState
@@ -7,6 +8,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showPassword = false
+    @FocusState private var focus: Field?
     @State private var isSubmitting = false
     @State private var signInSuccess = false
     @State private var errorMessage: String?
@@ -40,10 +42,6 @@ struct LoginView: View {
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(HineniTheme.foreground)
 
-                            if let errorMessage {
-                                BannerAlert(kind: .error, message: errorMessage)
-                            }
-
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Email")
                                     .font(.caption.weight(.semibold))
@@ -52,7 +50,10 @@ struct LoginView: View {
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .keyboardType(.emailAddress)
-                                    .textContentType(.emailAddress)
+                                    .textContentType(.username)
+                                    .submitLabel(.next)
+                                    .focused($focus, equals: .email)
+                                    .onSubmit { focus = .password }
                                     .padding(12)
                                     .background(HineniTheme.secondarySurface)
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -71,6 +72,11 @@ struct LoginView: View {
                                         }
                                     }
                                     .textContentType(.password)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .submitLabel(.go)
+                                    .focused($focus, equals: .password)
+                                    .onSubmit { if canSubmit { Task { await submit() } } }
                                     Button {
                                         showPassword.toggle()
                                     } label: {
@@ -90,6 +96,10 @@ struct LoginView: View {
                                 }
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(HineniTheme.brandPink)
+                            }
+
+                            if let errorMessage {
+                                BannerAlert(kind: .error, message: errorMessage)
                             }
 
                             ProgressMorphButton(
@@ -141,7 +151,14 @@ struct LoginView: View {
         }
     }
 
+    private enum Field { case email, password }
+
+    private var canSubmit: Bool {
+        !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty && !isSubmitting
+    }
+
     private func submit() async {
+        focus = nil
         errorMessage = nil
         isSubmitting = true
         defer { isSubmitting = false }
@@ -151,7 +168,7 @@ struct LoginView: View {
             Haptics.success()
         } catch {
             Haptics.error()
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }
@@ -174,6 +191,8 @@ struct ForgotPasswordView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .submitLabel(.done)
             }
 
             if let errorMessage {
@@ -225,7 +244,7 @@ struct ForgotPasswordView: View {
             try await AuthService.shared.forgotPassword(email: email)
             statusMessage = "If an account exists for \(email), reset instructions have been sent."
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }
@@ -244,12 +263,13 @@ struct ResetPasswordView: View {
         Form {
             Section("Reset Token") {
                 TextField("Paste token from email", text: $token)
+                    .submitLabel(.done)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
             Section("New Password") {
-                SecureField("New password", text: $newPassword)
-                SecureField("Confirm new password", text: $confirmPassword)
+                SecureField("New password", text: $newPassword).textContentType(.newPassword).submitLabel(.done)
+                SecureField("Confirm new password", text: $confirmPassword).textContentType(.newPassword).submitLabel(.done)
             }
             if let errorMessage {
                 Section {
@@ -287,7 +307,7 @@ struct ResetPasswordView: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             dismiss()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }

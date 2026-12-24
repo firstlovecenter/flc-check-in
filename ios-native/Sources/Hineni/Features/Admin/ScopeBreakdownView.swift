@@ -104,7 +104,7 @@ struct ScopeBreakdownView: View {
                 allowedRoles: allowed
             )
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 }
