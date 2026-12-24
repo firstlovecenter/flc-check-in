@@ -16,7 +16,6 @@ except crypto generation.
 
 - HOTP-style 6-digit, 15s window from event `qr_secret_hex`.
 - Rate limit: 5 failures / 10 min → 15 min lockout (server).
-- The live check-in does not count wrong PINs until draft 053 is applied.
 - Only callers with an exchanged token are counted, so nobody can lock out someone else.
 - **Unlock PIN entry** on the event page clears lockouts. It does not change the PIN, which rotates by itself.
 

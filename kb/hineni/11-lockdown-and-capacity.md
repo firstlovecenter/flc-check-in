@@ -1,7 +1,7 @@
 # Hineni — database lockdown and large events
 
-048 and 050 are **applied** (`supabase/migrations/`, 2026-12-24; rollbacks in
-`supabase/rollbacks/`). 049, 051, 052 and 053 are **not applied** (`supabase/drafts/`).
+048, 050 and 053 are **applied** (`supabase/migrations/`, 2026-12-24; rollbacks in
+`supabase/rollbacks/`). 049, 051 and 052 are **not applied** (`supabase/drafts/`).
 
 ## Who may do what once 048–053 are applied
 
@@ -27,8 +27,7 @@ Not covered: any signed-in person can still read every profile.
 
 | Step | Apply when | What breaks if early |
 |---|---|---|
-| 048, 050 | Done | — |
-| 053 | Any time; must come before 049 | Nothing |
+| 048, 050, 053 | Done | — |
 | Release web and iOS | Next | — |
 | 049 | Identity log lines are clean for a full service | Clients without token exchange can't check in |
 | 051 | The new builds are out and token exchange is on everywhere | Admins on old builds can't change anything |

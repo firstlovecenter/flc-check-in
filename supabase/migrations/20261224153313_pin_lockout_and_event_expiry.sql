@@ -1,8 +1,7 @@
--- DRAFT 053: PIN lockout inside submit_checkin, and events that end themselves.
+-- 053: PIN lockout inside submit_checkin, and events that end themselves.
 --
--- NOT APPLIED. Requires 048. Safe for existing clients. Apply BEFORE 049, which
--- calls submit_checkin_pin_limited.
--- Rollback: 053_pin_lockout_and_event_expiry.down.sql
+-- Applied to production 2026-12-24.
+-- Rollback: supabase/rollbacks/20261224153313_pin_lockout_and_event_expiry.down.sql
 set local lock_timeout = '5s';
 
 -- ─── 1. Five wrong PINs in ten minutes, then a fifteen-minute wait ──────────

@@ -156,7 +156,7 @@ Admins access a richer set of screens:
 | Shared PIN | 15-second HOTP window; rate-limit: 5 wrong attempts → 15-min lockout |
 | Device sharing | `claim_device_for_event` atomically reserves a fingerprint per member; duplicate → `device_already_used`; dashboard shows a warning banner if any fingerprint appears for more than one member |
 | Clock manipulation | Server (`now()` in Postgres) is the sole time authority |
-| Indefinite events | Admin can end early; check-in is refused after `ends_at`; draft 053 adds a job that marks the event ENDED an hour later |
+| Indefinite events | Admin can end early; check-in is refused after `ends_at`; a job marks the event ENDED an hour later |
 
 ---
 
@@ -187,7 +187,7 @@ directly write to the rate-limit or device tables.
 | `record_pin_attempt` | Validates HOTP and enforces rate-limit atomically |
 | `claim_device_for_event` | Reserves a fingerprint for one member per event |
 | `get_event_dashboard_stats` | Present / Absent counters for the dashboard (polled) |
-| `auto_checkout_expired_events` | Marks finished events ENDED; scheduled by draft 053, not yet applied (legacy name) |
+| `auto_checkout_expired_events` | Runs every 10 minutes; ends events more than an hour past `ends_at` (legacy name) |
 | `reset_event_pin` | Admin resets the OTP secret for an event |
 
 ---
