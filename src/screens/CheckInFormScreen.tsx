@@ -421,7 +421,9 @@ function reasonText(result) {
     case 'qr_expired':           return i18n.t('checkin.reasons.qrExpired')
     case 'missing_qr_token':     return i18n.t('checkin.reasons.missingQrToken')
     case 'missing_pin':          return i18n.t('checkin.reasons.missingPin')
-    case 'wrong_pin':            return i18n.t('checkin.reasons.wrongPin', { count: result.attempts_left ?? 0 })
+    case 'wrong_pin':            return result.attempts_left == null
+      ? i18n.t('checkin.reasons.wrongPinRetry')
+      : i18n.t('checkin.reasons.wrongPin', { count: result.attempts_left })
     case 'locked_out':           return i18n.t('checkin.reasons.lockedOut', { time: new Date(result.lockout_until).toLocaleTimeString() })
     case 'pin_not_set':          return i18n.t('checkin.reasons.pinNotSet')
     case 'event_paused':         return i18n.t('checkin.reasons.eventPaused')

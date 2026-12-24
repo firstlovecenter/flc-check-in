@@ -944,10 +944,12 @@ actor SupabaseClient {
         }
     }
 
-    func resetPin(eventId: String, newPin: String) async throws {
+    /// Lets people locked out by wrong PINs try again. Attendees enter the rotating
+    /// code, so the PIN this function requires is never shown to anyone.
+    func unlockPinEntry(eventId: String) async throws {
         _ = try await rpc("reset_event_pin", params: [
             "p_event_id": eventId,
-            "p_pin_plain": newPin,
+            "p_pin_plain": CheckinsCrypto.generatePin(),
         ], retries: 0)
     }
 

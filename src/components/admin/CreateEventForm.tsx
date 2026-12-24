@@ -70,7 +70,6 @@ export default function CreateEventForm() {
   }, [startsAt, durationMin])
   const [methods, setMethods] = useState<string[]>(['QR', 'PIN'])
   const [roles, setRoles] = useState<string[]>([])
-  const [pin, setPin] = useState(generatePin())
   const [geofence, setGeofence] = useState<GeofenceInput>({ type: 'circle', centerLat: 5.6037, centerLng: -0.1870, radiusM: 50 })
 
   const [recurrencePattern, setRecurrencePattern] = useState<'none' | 'weekly' | 'biweekly' | 'monthly'>('none')
@@ -322,7 +321,7 @@ export default function CreateEventForm() {
           allowedCheckInMethods: methods,
           allowedRoles: roles,
           geofence,
-          pin: methods.includes('PIN') ? pin : null,
+          pin: methods.includes('PIN') ? generatePin() : null,
           createdBy: { id: user.userId, name: [user.firstName, user.lastName].filter(Boolean).join(' ') || formatName(user) },
           seriesId,
           seriesIndex: i + 1,
@@ -659,16 +658,7 @@ export default function CreateEventForm() {
           ))}
         </div>
         {methods.includes('PIN') && (
-          <div className='mt-3 flex items-center gap-3'>
-            <label className='text-xs text-muted-foreground'>{t('createEvent.fields.pin')}</label>
-            <input type='text' inputMode='numeric' maxLength={6} value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g,'').slice(0, 6))}
-              className='input-field font-mono tracking-widest flex-1' />
-            <button type='button' onClick={() => setPin(generatePin())}
-              className='text-xs px-3 py-1 cursor-pointer btn-pill btn-secondary'>
-              {t('createEvent.fields.regenerate')}
-            </button>
-          </div>
+          <p className='mt-3 mb-0 text-xs text-muted-foreground'>{t('createEvent.fields.pinRotates')}</p>
         )}
       </Section>
 

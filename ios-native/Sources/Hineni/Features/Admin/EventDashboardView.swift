@@ -21,13 +21,11 @@ struct EventDashboardView: View {
     @State private var riskyCount = 0
     @State private var isLoading = true
     @State private var errorMessage: String?
-    @State private var newPinDisplay: String?
     @State private var showCheckIn = false
     @State private var showQRDisplay = false
     @State private var showEditSheet = false
     @State private var showRoleSwitcher = false
     @State private var showResetPinAlert = false
-    @State private var newPinInput = ""
     @State private var showEndConfirm = false
     @State private var showQuickActionsMenu = false
     @State private var showDeleteSheet = false
@@ -206,13 +204,13 @@ struct EventDashboardView: View {
                 }
             }
         }
-        .alert("Reset Event PIN", isPresented: $showResetPinAlert) {
-            TextField("6-digit PIN (blank = random)", text: $newPinInput)
-                .keyboardType(.numberPad)
-            Button("Reset") {
-                Task { await resetEventPin() }
+        .alert("Unlock PIN entry?", isPresented: $showResetPinAlert) {
+            Button("Unlock") {
+                Task { await unlockPinEntry() }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds.")
         }
         .sheet(isPresented: $showEndConfirm) {
             NavigationStack {
@@ -663,8 +661,7 @@ struct EventDashboardView: View {
                     }
 
                     if event.allowed_check_in_methods.contains(.PIN) {
-                        HineniSecondaryButton(title: "Reset Event PIN", systemImage: "key.fill") {
-                            newPinInput = ""
+                        HineniSecondaryButton(title: "Unlock PIN Entry", systemImage: "key.fill") {
                             showResetPinAlert = true
                         }
                     }
@@ -672,10 +669,6 @@ struct EventDashboardView: View {
                     HineniSecondaryButton(title: "End Event Now", systemImage: "stop.circle.fill", foreground: HineniTheme.absent) {
                         showEndConfirm = true
                     }
-                }
-
-                if let newPinDisplay {
-                    BannerAlert(kind: .info, title: "New Event PIN", message: newPinDisplay)
                 }
 
                 if appState.currentUser?.isSuperAdmin == true || isCreator {
@@ -821,12 +814,9 @@ struct EventDashboardView: View {
         }
     }
 
-    private func resetEventPin() async {
-        let trimmed = newPinInput.filter(\.isNumber)
-        let pin = trimmed.count == 6 ? trimmed : CheckinsCrypto.generatePin()
+    private func unlockPinEntry() async {
         do {
-            try await SupabaseClient.shared.resetPin(eventId: eventId, newPin: pin)
-            newPinDisplay = pin
+            try await SupabaseClient.shared.unlockPinEntry(eventId: eventId)
             if let user = appState.currentUser {
                 await SupabaseClient.shared.addAuditLog(
                     action: "pin.reset",
@@ -835,7 +825,7 @@ struct EventDashboardView: View {
                     eventId: eventId
                 )
             }
-            appState.showToast("PIN reset to \(pin)", kind: .success)
+            appState.showToast("PIN entry unlocked", kind: .success)
         } catch {
             appState.showToast(error.localizedDescription, kind: .error)
         }

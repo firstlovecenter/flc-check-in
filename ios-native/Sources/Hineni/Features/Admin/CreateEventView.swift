@@ -46,7 +46,6 @@ struct CreateEventView: View {
     @State private var allowQR = true
     @State private var allowPIN = true
     @State private var allowManual = true
-    @State private var pin = CheckinsCrypto.generatePin()
 
     @State private var recurrence: RecurrencePattern = .none
     @State private var recurrenceCount = 4
@@ -275,19 +274,9 @@ struct CreateEventView: View {
                 Toggle("Manual Check-In (Admin)", isOn: $allowManual)
                     .toggleStyle(SquashToggleStyle())
                 if allowPIN {
-                    HStack {
-                        Text("Static Fallback PIN")
-                            .font(.subheadline)
-                        Spacer()
-                        Text(pin)
-                            .font(.system(.body, design: .monospaced).weight(.bold))
-                            .foregroundStyle(HineniTheme.brandPink)
-                        Button {
-                            pin = CheckinsCrypto.generatePin()
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                    }
+                    Text("The PIN is created automatically and changes every 15 seconds.")
+                        .font(.caption)
+                        .foregroundStyle(HineniTheme.mutedForeground)
                 }
             }
 
@@ -523,7 +512,7 @@ struct CreateEventView: View {
                     allowedMethods: methods,
                     allowedRoles: rolesToUse,
                     geofence: geofence,
-                    pin: methods.contains(.PIN) ? pin : nil,
+                    pin: methods.contains(.PIN) ? CheckinsCrypto.generatePin() : nil,
                     createdById: user.userId,
                     createdByName: user.fullName,
                     isPublic: isSuperAdmin ? isPublic : true,
@@ -580,8 +569,6 @@ struct EventEditView: View {
     @State private var isPublic: Bool
     @State private var methods: Set<CheckInMethod>
     @State private var roles: Set<String>
-    @State private var newPin = ""
-    @State private var newPinDisplay: String?
     @State private var geofence: GeofenceInput
     @State private var showMapPicker = false
     @State private var isSaving = false
@@ -698,14 +685,9 @@ struct EventEditView: View {
                     .disabled(isActiveLocked || event.status == .ENDED)
                 }
                 if methods.contains(.PIN) {
-                    TextField("Rotate 6-digit PIN (optional)", text: $newPin)
-                        .keyboardType(.numberPad)
-                        .onChange(of: newPin) { val in
-                            newPin = String(val.filter(\.isNumber).prefix(6))
-                        }
-                }
-                if let newPinDisplay {
-                    BannerAlert(kind: .info, title: "PIN Updated", message: newPinDisplay)
+                    Text("The PIN is created automatically and changes every 15 seconds.")
+                        .font(.caption)
+                        .foregroundStyle(HineniTheme.mutedForeground)
                 }
             } header: {
                 Text("Check-In Methods")
@@ -857,11 +839,6 @@ struct EventEditView: View {
         do {
             let updated = try await SupabaseClient.shared.updateEvent(eventId: event.id, patch: patch)
             event = updated
-            if newPin.count == 6 {
-                try await SupabaseClient.shared.resetPin(eventId: event.id, newPin: newPin)
-                newPinDisplay = newPin
-                newPin = ""
-            }
             if let user = appState.currentUser {
                 await SupabaseClient.shared.addAuditLog(
                     action: "event.update",

@@ -3,7 +3,7 @@
 // goes through this file — no direct supabase calls elsewhere.
 
 import { supabase } from './supabase'
-import { currentBucket, generateQrSecretHex, generateQrToken, generateRotatingPin } from './checkinsCrypto'
+import { currentBucket, generatePin, generateQrSecretHex, generateQrToken, generateRotatingPin } from './checkinsCrypto'
 import { pointInGeofence } from './geo'
 import { getUserLeadershipRefs } from './userScope'
 import { childScopeLevel, getChildChurches, getChurchAncestors } from './membersApi'
@@ -1408,9 +1408,11 @@ export async function extendEvent(eventId, newEndsAt) {
   return mapEventRow(data)
 }
 
-export async function resetPin(eventId, newPin) {
+/** Lets people locked out by wrong PINs try again. Attendees enter the rotating
+ *  code, so the PIN this function requires is never shown to anyone. */
+export async function unlockPinEntry(eventId) {
   const { error } = await supabase.rpc('reset_event_pin', {
-    p_event_id: eventId, p_pin_plain: newPin,
+    p_event_id: eventId, p_pin_plain: generatePin(),
   })
   if (error) throw error
   return { ok: true }

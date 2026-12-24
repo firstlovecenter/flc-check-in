@@ -1,6 +1,6 @@
 -- DRAFT 049: Bind check-ins to the signed-in caller, stage 2 of 2 (enforce).
 --
--- NOT APPLIED. Requires 048.
+-- NOT APPLIED. Requires 048 and 053_pin_lockout_and_event_expiry.
 --
 -- APPLY ONLY WHEN ALL OF THESE ARE TRUE, or real people are locked out:
 --   1. Token exchange is on in every client (web, Capacitor, iOS), and its
@@ -16,9 +16,9 @@
 
 do $$
 begin
-  if to_regprocedure('public.submit_checkin_unbound(uuid,text,text,text,text,text,double precision,double precision,text,text,text)') is null
+  if to_regprocedure('public.submit_checkin_pin_limited(uuid,text,text,text,text,text,double precision,double precision,text,text,text)') is null
      or to_regprocedure('public.submit_manual_checkin(uuid,text,double precision,double precision,text,text)') is null then
-    raise exception '049 requires 048_checkin_identity_observe';
+    raise exception '049 requires 053_pin_lockout_and_event_expiry';
   end if;
 end $$;
 
@@ -66,7 +66,7 @@ begin
         'is_late', v_existing.is_late, 'method', v_existing.method));
   end if;
 
-  return public.submit_checkin_unbound(
+  return public.submit_checkin_pin_limited(
     p_event_id, p_member_id, p_member_name, p_member_role, p_member_unit,
     p_method, p_lat, p_lng, p_fingerprint, p_qr_token, p_pin_plain);
 end;

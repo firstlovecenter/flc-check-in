@@ -138,7 +138,7 @@ Admins access a richer set of screens:
 |---|---|
 | **Create Event** | Multi-section form: name, scope, time window, allowed methods, geofence (circle or polygon on a Leaflet map), grace period |
 | **Event Dashboard** | Live Present / Absent counters (polled Postgres RPC), QR display, admin controls, risk warning banner if any device is shared across multiple members |
-| **Admin Controls** | Pause, Resume, Extend (add minutes), Reset PIN, End event — all actions logged in the audit trail |
+| **Admin Controls** | Pause, Resume, Extend (add minutes), Unlock PIN entry, End event — all actions logged in the audit trail |
 | **Full Report** | Present, Absent, and Timeline tabs. Absent tab supports recording an absence reason. Risky check-ins (device shared across members) show a ⚠ badge. |
 | **Scope Breakdown** | Attendance counts broken down by Bacenta / Governorship / Council |
 | **CSV Reports** | Download full event data as a CSV |
@@ -156,7 +156,7 @@ Admins access a richer set of screens:
 | Shared PIN | 15-second HOTP window; rate-limit: 5 wrong attempts → 15-min lockout |
 | Device sharing | `claim_device_for_event` atomically reserves a fingerprint per member; duplicate → `device_already_used`; dashboard shows a warning banner if any fingerprint appears for more than one member |
 | Clock manipulation | Server (`now()` in Postgres) is the sole time authority |
-| Indefinite events | Admin can end early; check-in is refused after `ends_at` (no job marks the event ENDED) |
+| Indefinite events | Admin can end early; check-in is refused after `ends_at`; draft 053 adds a job that marks the event ENDED an hour later |
 
 ---
 
@@ -187,7 +187,7 @@ directly write to the rate-limit or device tables.
 | `record_pin_attempt` | Validates HOTP and enforces rate-limit atomically |
 | `claim_device_for_event` | Reserves a fingerprint for one member per event |
 | `get_event_dashboard_stats` | Present / Absent counters for the dashboard (polled) |
-| `auto_checkout_expired_events` | Not scheduled in production; ends active events past `ends_at` (legacy name) |
+| `auto_checkout_expired_events` | Marks finished events ENDED; scheduled by draft 053, not yet applied (legacy name) |
 | `reset_event_pin` | Admin resets the OTP secret for an event |
 
 ---
@@ -299,7 +299,7 @@ src/
       CreateEventForm.tsx      Multi-section form (uses GeoFencePicker)
       GeoFencePicker.tsx       Leaflet map — circle or polygon geofence modes
       EventDashboard.tsx       Live stats, QR panel, admin controls, risk banner
-      CheckInAdminControls.tsx Pause / Resume / Extend / Reset PIN / End
+      CheckInAdminControls.tsx Pause / Resume / Extend / Unlock PIN / End
       FullReport.tsx           Tabbed lists + absence notes + risky-device badges
       ManualCheckInModal.tsx   Manual check-in with reason
       ScopeBreakdown.tsx       Attendance by unit
@@ -456,19 +456,19 @@ the same location.
 3. **PIN check-in** — Leader 2 → PIN tab → enter the 6-digit OTP from the
    admin's dashboard.
 4. **PIN rate-limit** — Enter 5 wrong PINs → observe lockout message. Admin
-   presses **Reset PIN** → new OTP works immediately.
+   presses **Unlock PIN entry** → the leader can try again immediately.
 5. **Pause / Resume** — Admin pauses event; leader attempt is blocked with
    "event paused". Admin resumes; check-in succeeds.
-7. **Manual check-in** — Admin → Full Report → Absent tab → tap a member →
+6. **Manual check-in** — Admin → Full Report → Absent tab → tap a member →
    Manual Check-In → enter reason → confirm.
-8. **Auto-end** — Wait past `ends_at` (or press **End**). The cron job flips
+7. **Auto-end** — Wait an hour past `ends_at` (or press **End**). The cron job flips
    the event to ENDED automatically.
-9. **Absence reason** — Admin → Full Report → Absent tab → tap an absent
+8. **Absence reason** — Admin → Full Report → Absent tab → tap an absent
    member → enter absence reason → save. Reason persists in `absence_notes`.
-10. **Audit log** — Admin → Event Dashboard → "Audit Log" link. Verify that
+9. **Audit log** — Admin → Event Dashboard → "Audit Log" link. Verify that
     Pause, Resume, Manual Check-In, PIN Reset, and End actions all appear with
     timestamps and actor names.
-11. **Reports** — Admin → `/admin/reports` → download CSV. Open in a
+10. **Reports** — Admin → `/admin/reports` → download CSV. Open in a
     spreadsheet and verify all check-in records are present.
 
 ---

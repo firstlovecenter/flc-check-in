@@ -6,12 +6,11 @@ import {
   resumeEvent,
   endEvent,
   extendEvent,
-  resetPin,
+  unlockPinEntry,
   addAuditLog,
   deleteEvent,
   createEventDisplayLink,
 } from '../../utils/supabaseCheckins'
-import { generatePin } from '../../utils/checkinsCrypto'
 import { getCurrentUser, formatName } from '../../utils/auth'
 import { Button } from '../ui/button'
 import { Alert } from '../ui/alert'
@@ -44,7 +43,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
   const [actionError, setActionError] = useState<string | null>(null)
   const [confirmAction, setConfirmAction] = useState<'end' | 'pin' | 'delete' | null>(null)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
-  const [newPinDisplay, setNewPinDisplay] = useState<string | null>(null)
+  const [pinUnlocked, setPinUnlocked] = useState(false)
   const [displayLink, setDisplayLink] = useState<string | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
 
@@ -79,14 +78,13 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
     })
   }
 
-  async function doResetPin() {
+  async function doUnlockPin() {
     setConfirmAction(null)
-    const pin = generatePin()
     setBusy('pin')
     setActionError(null)
     try {
-      await resetPin(event.id, pin)
-      setNewPinDisplay(pin)
+      await unlockPinEntry(event.id)
+      setPinUnlocked(true)
       addAuditLog({
         action: 'pin.reset',
         actorId: admin?.userId,
@@ -202,11 +200,11 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
               <ControlBtn
                 disabled={busy}
                 onClick={() => {
-                  setNewPinDisplay(null)
+                  setPinUnlocked(false)
                   setConfirmAction('pin')
                 }}
               >
-                {busy === 'pin' ? '…' : t('events.controls.resetPin')}
+                {busy === 'pin' ? '…' : t('events.controls.unlockPin')}
               </ControlBtn>
             )}
             <ControlBtn disabled={busy} onClick={makeDisplayLink}>
@@ -247,13 +245,12 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
         </Alert>
       )}
 
-      {newPinDisplay && (
+      {pinUnlocked && (
         <Alert variant='info' className='mt-3 flex items-center gap-3'>
-          <span className='text-xs text-muted-foreground'>{t('events.controls.newPin')}</span>
-          <span className='tnum text-lg font-bold tracking-widest text-primary'>{newPinDisplay}</span>
+          <span className='text-xs text-muted-foreground'>{t('events.controls.pinUnlocked')}</span>
           <button
             type='button'
-            onClick={() => setNewPinDisplay(null)}
+            onClick={() => setPinUnlocked(false)}
             className='icon-btn ml-auto border-0 bg-transparent text-muted-foreground'
             aria-label={t('events.controls.dismiss')}
           >
@@ -293,7 +290,7 @@ export default function CheckInAdminControls({ event, onChange }: Props) {
               <Button type='button' variant='outline' className='flex-1' onClick={() => setConfirmAction(null)}>
                 {t('common.cancel')}
               </Button>
-              <Button type='button' className='flex-1' onClick={doResetPin}>
+              <Button type='button' className='flex-1' onClick={doUnlockPin}>
                 {t('events.controls.pinConfirmBtn')}
               </Button>
             </div>

@@ -16,24 +16,25 @@ except crypto generation.
 
 - HOTP-style 6-digit, 15s window from event `qr_secret_hex`.
 - Rate limit: 5 failures / 10 min → 15 min lockout (server).
-- Admin can reset PIN from dashboard controls.
+- The live check-in does not count wrong PINs until draft 053 is applied.
+- Only callers with an exchanged token are counted, so nobody can lock out someone else.
+- **Unlock PIN entry** on the event page clears lockouts. It does not change the PIN, which rotates by itself.
 
 ## Venue screens
 
 - A venue screen, an event manager and an on-site attendee get about two minutes of ready-made codes
-  from `get_event_display_codes` (draft 050), never the secret. Client: `useEventDisplayCodes`.
+  from `get_event_display_codes` (050, applied), never the secret. Client: `useEventDisplayCodes`.
 - Event page → **Venue screen link** makes a link that works without a sign-in until the event ends.
   Making a new one switches off the old one.
-- Until draft 050 is applied, clients fall back to `get_event_display_secret`.
 
 ## Manual (admin)
 
 - `FullReport` defaulted tab — admin on-site, reason required, audit logged.
 - Same geofence rules as leaders.
-- Clients call `submit_manual_checkin` (draft 048), which checks admin scope, geofence and roster
-  on the server. They fall back to a direct insert until it is deployed; draft 049 closes that path.
+- Clients call `submit_manual_checkin` (048, applied), which checks admin scope, geofence and roster
+  on the server. They still fall back to a direct insert without an exchanged token; draft 049 closes that path.
 
-## Caller identity (drafts 048/049, not applied)
+## Caller identity (048 applied; 049 is a draft)
 
 - `identity_required`: no exchanged token reached the server. Clients renew the token and retry once;
   the web app then keeps the entry queued as **Pending verification** and retries every 15 s.

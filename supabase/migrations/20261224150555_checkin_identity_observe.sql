@@ -1,7 +1,6 @@
--- DRAFT 048: Bind check-ins to the signed-in caller, stage 1 of 2 (observe).
+-- 048: Bind check-ins to the signed-in caller, stage 1 of 2 (observe).
 --
--- NOT APPLIED. Lives in supabase/drafts/ so `supabase db push` cannot pick it
--- up. Review, then move to supabase/migrations/ to ship.
+-- Applied to production 2026-12-24.
 --
 -- Problem
 -- -------
@@ -21,7 +20,7 @@
 --
 -- Direct table writes stay open until 049. Nothing here closes that hole.
 --
--- Rollback: 048_checkin_identity_observe.down.sql
+-- Rollback: supabase/rollbacks/20261224150555_checkin_identity_observe.down.sql
 
 
 -- ─── 1. Who is calling? ─────────────────────────────────────────────────────

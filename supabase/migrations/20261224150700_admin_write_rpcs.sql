@@ -1,8 +1,8 @@
--- DRAFT 050: Server-side building blocks for locking events, rosters and
+-- 050: Server-side building blocks for locking events, rosters and
 -- profiles. Additive: no existing client changes behaviour.
 --
--- NOT APPLIED. Requires 048. Then: release clients, 051 (writes), 052 (reads).
--- Rollback: 050_admin_write_rpcs.down.sql
+-- Applied to production 2026-12-24. Next: release clients, then drafts 049, 051 and 052.
+-- Rollback: supabase/rollbacks/20261224150700_admin_write_rpcs.down.sql
 
 do $$
 begin

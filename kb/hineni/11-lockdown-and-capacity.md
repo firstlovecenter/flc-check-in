@@ -1,8 +1,9 @@
 # Hineni — database lockdown and large events
 
-The SQL is in `supabase/drafts/`. **None of it is applied.** Each file has a `.down.sql`.
+048 and 050 are **applied** (`supabase/migrations/`, 2026-12-24; rollbacks in
+`supabase/rollbacks/`). 049, 051, 052 and 053 are **not applied** (`supabase/drafts/`).
 
-## Who may do what once 048–052 are applied
+## Who may do what once 048–053 are applied
 
 "Signed in" means the request carries a token from `flc-token-exchange`.
 
@@ -26,9 +27,9 @@ Not covered: any signed-in person can still read every profile.
 
 | Step | Apply when | What breaks if early |
 |---|---|---|
-| 048 | Any time | Nothing |
-| 050 | After 048 | Nothing |
-| Release web and iOS | After 050 | — |
+| 048, 050 | Done | — |
+| 053 | Any time; must come before 049 | Nothing |
+| Release web and iOS | Next | — |
 | 049 | Identity log lines are clean for a full service | Clients without token exchange can't check in |
 | 051 | The new builds are out and token exchange is on everywhere | Admins on old builds can't change anything |
 | 052 | Old builds are retired, venue screens have links, token exchange is proven | Old builds can't open events; lists look empty to anyone without a token |
