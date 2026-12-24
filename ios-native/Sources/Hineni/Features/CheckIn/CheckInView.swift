@@ -369,6 +369,10 @@ struct CheckInView: View {
                 return "This device was already used to check in \(by) for this event."
             }
             return "This device has already been used to check in another leader for this event."
+        case "identity_required":
+            return "We couldn't confirm your sign-in. Try again, or log out and sign in again."
+        case "identity_mismatch":
+            return "This check-in doesn't match your account. Log out, sign in again and retry."
         case "already_checked_in":
             return "You are already checked in to this event."
         case "server_error":

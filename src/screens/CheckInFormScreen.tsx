@@ -38,6 +38,7 @@ import i18n from '../lib/i18n'
 // Submission failures that are about the DEVICE or ACCOUNT, not the attempt —
 // these get the hard error screen (with Logout) instead of an inline retry.
 const HARD_FAILURE_REASONS = new Set(['device_already_used'])
+const IDENTITY_RETRY_MS = 15_000
 
 export default function CheckInFormScreen() {
   const { t } = useTranslation()
@@ -124,6 +125,9 @@ export default function CheckInFormScreen() {
     return () => { cancelled = true }
   }, [eventId, user.userId, user.email])
 
+  const [identityRetry, setIdentityRetry] = useState(0)
+  const [awaitingIdentity, setAwaitingIdentity] = useState(false)
+
   const submit = useCallback(async (method: 'QR' | 'PIN', payload: { qrToken?: string; pin?: string }, position) => {
     if (submitting) return
     setSubmitting(true)
@@ -144,7 +148,8 @@ export default function CheckInFormScreen() {
         return
       }
       const result = await submitCheckIn(checkIn)
-      if (!result.ok && result.reason === 'rpc_error' && isNetworkError(result.error)) {
+      const unanswered = result.reason === 'rpc_error' && isNetworkError(result.error)
+      if (!result.ok && (unanswered || result.reason === 'identity_required')) {
         const queued = await enqueueOfflineCheckIn(checkIn)
         setPendingOffline(queued)
         setConfirming(false)
@@ -187,10 +192,19 @@ export default function CheckInFormScreen() {
   useEffect(() => {
     if (!pendingOffline || !online) return
     let cancelled = false
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     ;(async () => {
       try {
         const result = await submitCheckIn(pendingOffline)
         if (cancelled) return
+        // Not a verdict on the check-in, only on the sign-in token: keep the
+        // entry and try again shortly.
+        const needsIdentity = !result.ok && result.reason === 'identity_required'
+        setAwaitingIdentity(needsIdentity)
+        if (needsIdentity) {
+          retryTimer = setTimeout(() => setIdentityRetry((n) => n + 1), IDENTITY_RETRY_MS)
+          return
+        }
         if (result.ok) {
           await removePendingOfflineCheckIn(user.userId, pendingOffline.id)
           setPendingOffline(null)
@@ -203,8 +217,11 @@ export default function CheckInFormScreen() {
         // Keep the encrypted outbox entry and try again after the next reconnect.
       }
     })()
-    return () => { cancelled = true }
-  }, [pendingOffline?.id, online, user.userId])
+    return () => {
+      cancelled = true
+      clearTimeout(retryTimer)
+    }
+  }, [pendingOffline?.id, online, user.userId, identityRetry])
 
 
   if (hardError) {
@@ -291,6 +308,9 @@ export default function CheckInFormScreen() {
               <Badge className='mt-4'>{t('checkin.pendingVerification')}</Badge>
             </CardContent>
           </Card>
+          {awaitingIdentity && !pendingFailure && (
+            <Alert className='text-center'>{reasonText({ reason: 'identity_required' })}</Alert>
+          )}
           {pendingFailure && <Alert variant='destructive' className='text-center'>{pendingFailure}</Alert>}
           {online && pendingFailure && (
             <Button variant='outline' className='w-full' onClick={async () => {
@@ -418,6 +438,8 @@ function reasonText(result) {
       return result.claimed_by_name
         ? i18n.t('checkin.reasons.deviceUsedBy', { name: result.claimed_by_name })
         : i18n.t('checkin.reasons.deviceAlreadyUsed')
+    case 'identity_required':    return i18n.t('checkin.reasons.identityRequired')
+    case 'identity_mismatch':    return i18n.t('checkin.reasons.identityMismatch')
     case 'already_checked_in':   return i18n.t('checkin.reasons.alreadyCheckedIn')
     case 'unsupported_method':   return i18n.t('checkin.reasons.unsupportedMethod')
     case 'server_error':         return result.detail || i18n.t('checkin.reasons.serverError')

@@ -302,6 +302,10 @@
       "failed": "Check-in failed."
     },
     "manual": {
+      "alreadyCheckedIn": "This person is already checked in.",
+      "forbidden": "You don't have permission to check people in to this event.",
+      "identityRequired": "We couldn't confirm your sign-in. Try again, or log out and sign in again.",
+      "notEligible": "This person is not on the list for this event.",
       "title": "Manual check-in",
       "reasonLabel": "Reason (optional)",
       "reasonPlaceholder": "e.g. Phone not working, arrived late…",
@@ -348,6 +352,8 @@
       "cameraError": "Camera error: {{error}}"
     },
     "reasons": {
+      "identityRequired": "We couldn't confirm your sign-in yet. Keep this page open and we'll try again.",
+      "identityMismatch": "This check-in doesn't match your account. Log out, sign in again and retry.",
       "alreadyCheckedIn": "You are already checked in.",
       "deviceUsedBy": "Device already used by {{name}}.",
       "eventEnded": "This event has ended.",

@@ -299,6 +299,10 @@
       "failed": "Échec du check-in."
     },
     "manual": {
+      "alreadyCheckedIn": "Cette personne est déjà enregistrée.",
+      "forbidden": "Vous n'avez pas l'autorisation d'enregistrer des personnes à cet événement.",
+      "identityRequired": "Votre connexion n'a pas pu être confirmée. Réessayez, ou déconnectez-vous puis reconnectez-vous.",
+      "notEligible": "Cette personne n'est pas sur la liste de cet événement.",
       "title": "Check-in manuel",
       "reasonLabel": "Motif (optionnel)",
       "reasonPlaceholder": "ex. Téléphone en panne, arrivé en retard…",
@@ -345,6 +349,8 @@
       "cameraError": "Erreur caméra : {{error}}"
     },
     "reasons": {
+      "identityRequired": "Votre connexion n'a pas encore pu être confirmée. Gardez cette page ouverte, nous allons réessayer.",
+      "identityMismatch": "Ce check-in ne correspond pas à votre compte. Déconnectez-vous, reconnectez-vous et réessayez.",
       "alreadyCheckedIn": "Vous êtes déjà enregistré.",
       "deviceUsedBy": "Appareil déjà utilisé par {{name}}.",
       "eventEnded": "Cet événement est terminé.",

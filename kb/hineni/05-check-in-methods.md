@@ -27,6 +27,14 @@ except crypto generation.
 
 - `FullReport` defaulted tab — admin on-site, reason required, audit logged.
 - Same geofence rules as leaders.
+- Clients call `submit_manual_checkin` (draft 048), which checks admin scope, geofence and roster
+  on the server. They fall back to a direct insert until it is deployed; draft 049 closes that path.
+
+## Caller identity (drafts 048/049, not applied)
+
+- `identity_required`: no exchanged token reached the server. Clients renew the token and retry once;
+  the web app then keeps the entry queued as **Pending verification** and retries every 15 s.
+- `identity_mismatch`: the member ID is not the signed-in person's. The user is asked to sign in again.
 
 ## Offline and low-connectivity check-in
 

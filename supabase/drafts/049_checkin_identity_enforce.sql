@@ -7,6 +7,7 @@
 --      failure rate has been near zero through at least one full service.
 --   2. Web and iOS call submit_manual_checkin, and old app versions that INSERT
 --      into checkin_records are retired. Their manual check-in stops here.
+--      (Current clients keep a fallback insert; delete it after this ships.)
 --   3. Clients handle `identity_required` (retry the exchange, keep the queued
 --      entry) and `identity_mismatch` (ask the user to sign in again).
 --   4. Postgres logs show no unexplained `checkin_identity` lines from 048.

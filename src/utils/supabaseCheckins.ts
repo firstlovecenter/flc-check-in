@@ -9,6 +9,7 @@ import { getUserLeadershipRefs } from './userScope'
 import { childScopeLevel, getChildChurches, getChurchAncestors } from './membersApi'
 import { fetchDescendantScopesFromDb } from './hierarchyCache'
 import { isNetworkError } from './network'
+import { renewSupabaseIdentity } from './supabaseTokenExchange'
 import type { AppUser, CheckinEventRow } from '../types/app'
 
 type FocusedScope = { level?: string; id?: string }
@@ -1406,12 +1407,20 @@ export async function submitCheckIn(input) {
     await new Promise((r) => setTimeout(r, 400 + Math.random() * 600))
     ;({ data, error } = await supabase.rpc('submit_checkin', params))
   }
+  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
+    ;({ data, error } = await supabase.rpc('submit_checkin', params))
+  }
   if (error) return { ok: false, reason: 'rpc_error', error: error.message }
   return data
 }
 
-/** Admin-driven manual check-in. Bypasses QR/PIN/Face but enforces
- *  geofence + role + scope. Records who did it and why. */
+/** Admin-driven manual check-in. The submit_manual_checkin RPC (migration 048)
+ *  enforces the admin's scope, the geofence and the roster, and takes the
+ *  admin's identity from their token.
+ *
+ *  Falls back to the pre-048 direct insert while the RPC is not deployed or
+ *  token exchange is off, so either side can ship first. Migration 049 revokes
+ *  that insert; delete insertManualCheckInLegacy once 049 is live. */
 export async function submitManualCheckIn({
   eventId, admin, member, lat, lng, fingerprint, reason, event,
 }: {
@@ -1427,6 +1436,37 @@ export async function submitManualCheckIn({
   if (event && !pointInGeofence({ lat, lng }, event)) {
     return { ok: false, reason: 'admin_outside_fence' }
   }
+  const params = {
+    p_event_id:    eventId,
+    p_member_id:   member.id,
+    p_lat:         lat,
+    p_lng:         lng,
+    p_reason:      reason || null,
+    p_fingerprint: fingerprint || null,
+  }
+  let { data, error } = await supabase.rpc('submit_manual_checkin', params)
+  if (!error && data?.reason === 'identity_required' && await renewSupabaseIdentity()) {
+    ;({ data, error } = await supabase.rpc('submit_manual_checkin', params))
+  }
+  if (error?.code === RPC_NOT_FOUND || (!error && data?.reason === 'identity_required')) {
+    return insertManualCheckInLegacy({ eventId, admin, member, lat, lng, fingerprint, reason })
+  }
+  if (error) return { ok: false, reason: 'db_error', error: error.message }
+  return data
+}
+
+const RPC_NOT_FOUND = 'PGRST202'
+const PERMISSION_DENIED = '42501'
+
+async function insertManualCheckInLegacy({ eventId, admin, member, lat, lng, fingerprint, reason }: {
+  eventId: string
+  admin: { id: string }
+  member: { id: string; name?: string; role?: string | null; unitName?: string | null }
+  lat: number
+  lng: number
+  fingerprint?: string
+  reason?: string
+}) {
   const { data, error } = await supabase
     .from('checkin_records')
     .insert({
@@ -1446,6 +1486,7 @@ export async function submitManualCheckIn({
     .select().single()
   if (error) {
     if (error.code === '23505') return { ok: false, reason: 'already_checked_in' }
+    if (error.code === PERMISSION_DENIED) return { ok: false, reason: 'identity_required' }
     return { ok: false, reason: 'db_error', error: error.message }
   }
   return { ok: true, record: data }

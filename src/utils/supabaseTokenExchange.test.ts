@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   getSupabaseAccessToken,
+  renewSupabaseIdentity,
   MINTED_TOKEN_STORAGE_KEY,
   __resetTokenExchangeForTests,
 } from './supabaseTokenExchange'
@@ -169,5 +170,27 @@ describe('decodeJWT', () => {
 
   it('returns null for malformed tokens', () => {
     expect(decodeJWT('not-a-jwt')).toBeNull()
+  })
+})
+
+describe('renewSupabaseIdentity', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('ignores the failure backoff', async () => {
+    vi.stubEnv('VITE_USE_SUPABASE_TOKEN_EXCHANGE', '1')
+    storage.setItem('accessToken', flcToken({ userId: 'u1' }))
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    expect(await getSupabaseAccessToken()).toBeNull()
+    expect(await getSupabaseAccessToken()).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    expect(await renewSupabaseIdentity()).toBe('minted-1')
+  })
+
+  it('does nothing while token exchange is switched off', async () => {
+    vi.stubEnv('VITE_USE_SUPABASE_TOKEN_EXCHANGE', '')
+    storage.setItem('accessToken', flcToken({ userId: 'u1' }))
+    expect(await renewSupabaseIdentity()).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

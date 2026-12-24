@@ -146,6 +146,23 @@ actor SupabaseClient {
         return anon
     }
 
+    /// Call after the server answers `identity_required`. Skips the failure
+    /// backoff once, because someone is waiting at the door.
+    private func renewIdentity() async -> Bool {
+        guard AppConfig.useSupabaseTokenExchange else { return false }
+        retryAfterEpochMs = 0
+        return await accessToken() != AppConfig.supabasePublishableKey
+    }
+
+    /// Runs a check-in RPC, renewing the identity token once if the server asks.
+    private func checkInRPC(_ name: String, params: [String: Any], retries: Int) async throws -> [String: Any]? {
+        let first = try await rpcJSON(name, params: params, retries: retries) as? [String: Any]
+        guard first?["reason"] as? String == "identity_required", await renewIdentity() else {
+            return first
+        }
+        return try await rpcJSON(name, params: params, retries: retries) as? [String: Any]
+    }
+
     @discardableResult
     private func performTokenExchange(flcToken: String, uid: String) async -> String? {
         if let inflight = exchangeInflight {
@@ -590,8 +607,7 @@ actor SupabaseClient {
             "p_pin_plain": pinPlain ?? NSNull(),
         ]
         do {
-            let res = try await rpcJSON("submit_checkin", params: params, retries: 1)
-            guard let dict = res as? [String: Any] else {
+            guard let dict = try await checkInRPC("submit_checkin", params: params, retries: 1) else {
                 return SubmitCheckInResult(ok: false, reason: "rpc_error", error: "Unexpected response")
             }
             return SubmitCheckInResult(
@@ -611,6 +627,10 @@ actor SupabaseClient {
         }
     }
 
+    /// Uses the submit_manual_checkin RPC (migration 048), which enforces the
+    /// admin's scope, geofence and roster server-side. Falls back to the
+    /// pre-048 direct insert while the RPC is not deployed or token exchange is
+    /// off. Migration 049 revokes that insert; delete the fallback after it.
     func submitManualCheckIn(
         eventId: String,
         adminId: String,
@@ -627,6 +647,32 @@ actor SupabaseClient {
         if let event, !GeoMath.pointInGeofence(LatLng(lat: lat, lng: lng), event: event) {
             return SubmitCheckInResult(ok: false, reason: "admin_outside_fence")
         }
+        let params: [String: Any] = [
+            "p_event_id": eventId,
+            "p_member_id": memberId,
+            "p_lat": lat,
+            "p_lng": lng,
+            "p_reason": reason,
+            "p_fingerprint": fingerprint ?? NSNull(),
+        ]
+        do {
+            guard let dict = try await checkInRPC("submit_manual_checkin", params: params, retries: 0) else {
+                return SubmitCheckInResult(ok: false, reason: "db_error", error: "Unexpected response")
+            }
+            let rejection = dict["reason"] as? String
+            if rejection != "identity_required" {
+                return SubmitCheckInResult(
+                    ok: dict["ok"] as? Bool ?? false,
+                    reason: rejection,
+                    recordId: (dict["record"] as? [String: Any])?["id"] as? String
+                )
+            }
+        } catch SupabaseError.httpError(404, _) {
+            // RPC not deployed yet: use the legacy insert below.
+        } catch {
+            return SubmitCheckInResult(ok: false, reason: "db_error", error: error.localizedDescription)
+        }
+
         let body: [String: Any] = [
             "event_id": eventId,
             "member_id": memberId,
@@ -653,6 +699,9 @@ actor SupabaseClient {
         } catch let SupabaseError.httpError(code, msg) {
             if code == 409 || msg.contains("23505") {
                 return SubmitCheckInResult(ok: false, reason: "already_checked_in")
+            }
+            if code == 401 || code == 403 {
+                return SubmitCheckInResult(ok: false, reason: "identity_required")
             }
             return SubmitCheckInResult(ok: false, reason: "db_error", error: msg)
         } catch {

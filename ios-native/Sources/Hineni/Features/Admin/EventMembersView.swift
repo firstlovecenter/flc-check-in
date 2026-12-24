@@ -524,6 +524,25 @@ struct AbsentActionSheet: View {
         }
     }
 
+    private func manualCheckInMessage(_ res: SubmitCheckInResult) -> String {
+        switch res.reason {
+        case "admin_outside_fence":
+            return "You must be physically inside the event geofence to perform a manual check-in."
+        case "already_checked_in":
+            return "This person is already checked in."
+        case "forbidden":
+            return "You don't have permission to check people in to this event."
+        case "identity_required":
+            return "We couldn't confirm your sign-in. Try again, or log out and sign in again."
+        case "not_eligible":
+            return "This person is not on the list for this event."
+        case "event_not_found":
+            return "Event could not be found."
+        default:
+            return res.error ?? "Manual check-in failed"
+        }
+    }
+
     private func submitManual() async {
         guard let admin = appState.currentUser else { return }
         isSaving = true
@@ -560,9 +579,7 @@ struct AbsentActionSheet: View {
                 dismiss()
             } else {
                 Haptics.error()
-                errorMessage = res.reason == "admin_outside_fence"
-                    ? "You must be physically inside the event geofence to perform a manual check-in."
-                    : (res.error ?? res.reason ?? "Manual check-in failed")
+                errorMessage = manualCheckInMessage(res)
             }
         } catch {
             errorMessage = error.localizedDescription

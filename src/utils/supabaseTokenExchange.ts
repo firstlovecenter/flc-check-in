@@ -181,6 +181,15 @@ async function exchange(flcToken: string, uid: string): Promise<string | null> {
   }
 }
 
+/** Call after the server answers `identity_required`: the request went out
+ *  without a minted token, usually because an earlier exchange failed and we are
+ *  backing off. Someone is waiting at the door, so skip the backoff once. */
+export async function renewSupabaseIdentity(): Promise<string | null> {
+  if (import.meta.env.VITE_USE_SUPABASE_TOKEN_EXCHANGE !== '1') return null
+  _retryAfterMs = 0
+  return getSupabaseAccessToken()
+}
+
 /** Test-only: reset module state between cases. */
 export function __resetTokenExchangeForTests() {
   _cached = null

@@ -2,16 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpcMock = vi.fn()
 
+const insertMock = vi.fn()
+const renewMock = vi.fn()
+
 vi.mock('./supabase', () => ({
-  supabase: { rpc: (...args: unknown[]) => rpcMock(...args) },
+  supabase: {
+    rpc: (...args: unknown[]) => rpcMock(...args),
+    from: () => ({ insert: (row: unknown) => ({ select: () => ({ single: () => insertMock(row) }) }) }),
+  },
 }))
+vi.mock('./supabaseTokenExchange', () => ({ renewSupabaseIdentity: () => renewMock() }))
 vi.mock('./membersApi', () => ({
   childScopeLevel: () => null,
   getChildChurches: async () => [],
   getChurchAncestors: async () => [],
 }))
 
-import { submitCheckIn } from './supabaseCheckins'
+import { submitCheckIn, submitManualCheckIn } from './supabaseCheckins'
 
 const input = {
   eventId: 'evt-1',
@@ -24,6 +31,8 @@ const input = {
 
 beforeEach(() => {
   rpcMock.mockReset()
+  insertMock.mockReset()
+  renewMock.mockReset().mockResolvedValue(null)
   vi.spyOn(Math, 'random').mockReturnValue(0)
 })
 
@@ -59,5 +68,70 @@ describe('submitCheckIn', () => {
     const result = await submitCheckIn(input)
     expect(result).toMatchObject({ ok: false, reason: 'rpc_error' })
     expect(rpcMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('renews the identity token and retries once when the server asks who is calling', async () => {
+    renewMock.mockResolvedValue('minted')
+    rpcMock
+      .mockResolvedValueOnce({ data: { ok: false, reason: 'identity_required' }, error: null })
+      .mockResolvedValueOnce({ data: { ok: true, record: { id: 'r1' } }, error: null })
+
+    await expect(submitCheckIn(input)).resolves.toMatchObject({ ok: true })
+    expect(rpcMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports identity_required without retrying when no token can be obtained', async () => {
+    rpcMock.mockResolvedValueOnce({ data: { ok: false, reason: 'identity_required' }, error: null })
+
+    await expect(submitCheckIn(input)).resolves.toMatchObject({ reason: 'identity_required' })
+    expect(rpcMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry an identity mismatch', async () => {
+    rpcMock.mockResolvedValueOnce({ data: { ok: false, reason: 'identity_mismatch' }, error: null })
+
+    await expect(submitCheckIn(input)).resolves.toMatchObject({ reason: 'identity_mismatch' })
+    expect(renewMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('submitManualCheckIn', () => {
+  const manual = { eventId: 'evt-1', admin: { id: 'adm' }, member: { id: 'm-1' }, lat: 5.6, lng: -0.2 }
+  const missingRpc = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }
+
+  it('uses the RPC and never writes the table directly when it answers', async () => {
+    rpcMock.mockResolvedValueOnce({ data: { ok: true, record: { id: 'r1' } }, error: null })
+
+    await expect(submitManualCheckIn(manual)).resolves.toMatchObject({ ok: true })
+    expect(rpcMock.mock.calls[0][0]).toBe('submit_manual_checkin')
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['forbidden', 'admin_outside_fence', 'not_eligible'])('does not bypass a %s rejection', async (reason) => {
+    rpcMock.mockResolvedValueOnce({ data: { ok: false, reason }, error: null })
+
+    await expect(submitManualCheckIn(manual)).resolves.toMatchObject({ ok: false, reason })
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('does not fall back on a network failure, which may already have been recorded', async () => {
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } })
+
+    await expect(submitManualCheckIn(manual)).resolves.toMatchObject({ ok: false, reason: 'db_error' })
+    expect(insertMock).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the direct insert before migration 048 is applied', async () => {
+    rpcMock.mockResolvedValueOnce(missingRpc)
+    insertMock.mockResolvedValueOnce({ data: { id: 'r1' }, error: null })
+
+    await expect(submitManualCheckIn(manual)).resolves.toMatchObject({ ok: true, record: { id: 'r1' } })
+  })
+
+  it('reports identity_required once migration 049 has revoked the fallback', async () => {
+    rpcMock.mockResolvedValueOnce({ data: { ok: false, reason: 'identity_required' }, error: null })
+    insertMock.mockResolvedValueOnce({ data: null, error: { code: '42501', message: 'permission denied' } })
+
+    await expect(submitManualCheckIn(manual)).resolves.toEqual({ ok: false, reason: 'identity_required' })
   })
 })
