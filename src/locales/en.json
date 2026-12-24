@@ -105,6 +105,29 @@
       "passwordTooShort": "Password must be at least 8 characters.",
       "failed": "Reset failed. The link may have expired.",
       "resetFailed": "Reset failed. The link may have expired."
+    },
+    "quick": {
+      "promptSubtitle": "Use your fingerprint or face",
+      "turnOnTitle": "Turn on quick sign-in",
+      "unlockTitle": "Sign in to Hineni",
+      "unavailable": "This phone's fingerprint or face unlock isn't available. Use your password.",
+      "changed": "The fingerprints or faces on this phone changed. Sign in with your password to turn this on again.",
+      "passwordChanged": "Your saved password no longer works. Type your password to sign in.",
+      "button": "Sign in with fingerprint or face",
+      "locked": "Hineni is locked",
+      "unlock": "Unlock with fingerprint or face",
+      "usePassword": "Use password instead",
+      "offerTitle": "Sign in faster next time?",
+      "offerBody": "Use this phone's fingerprint or face unlock to open Hineni instead of typing your password. Anyone whose fingerprint or face is saved on this phone could open it.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "notNow": "Not now",
+      "row": "Fingerprint or face sign-in",
+      "on": "On. Tap to turn off",
+      "off": "Open Hineni without typing your password",
+      "turnOffTitle": "Turn off fingerprint or face sign-in?",
+      "turnOffBody": "You will type your password to sign in on this phone.",
+      "askPassword": "Type your password once to turn this on."
     }
   },
   "common": {
@@ -1280,18 +1303,15 @@
       "row": "Face check-in",
       "title": "Set up face check-in",
       "offer": "Check in to events with your face",
-      "ready": "Your face is set up. Tap to delete it",
+      "ready": "Your face is set up. Only an admin can clear it",
       "checking": "Checking…",
       "retry": "Couldn't check your setup. Tap to try again",
       "body": "The camera scans your face and saves measurements of it, not a photo, to your church profile. They're used only to check you in to events.",
-      "consent": "This is optional, and you can delete it here at any time. If you're under 18, ask a parent or guardian first.",
+      "consent": "This is optional. Once saved, only a church admin can clear it, so ask them if you want it removed. If you're under 18, ask a parent or guardian first.",
       "agree": "I agree, scan my face",
       "notNow": "Not now",
       "failed": "Your face could not be saved. Check your connection and try again.",
-      "deleteTitle": "Delete your saved face?",
-      "deleteBody": "You won't be able to check in with your face until you set it up again.",
-      "delete": "Delete my face",
-      "deleteFailed": "The saved face could not be deleted. Check your connection and try again."
+      "savedNotCheckedIn": "Your face is saved. You're not checked in yet."
     },
     "entrance": {
       "open": "Check people in by face",
@@ -1303,18 +1323,23 @@
     },
     "reset": {
       "body": "Deletes the face saved for this member so they can set it up again.",
-      "action": "Reset saved face",
+      "action": "Clear saved face",
       "confirm": "Delete this member's saved face?",
-      "done": "Done. This member has no saved face now."
+      "done": "Done. This member has no saved face now.",
+      "failed": "The saved face could not be cleared. Check your connection and try again."
     },
     "reasons": {
       "unclear": "The scan was not clear enough. Try again in better light.",
       "noMatch": "This does not match your saved face. Try again in better light, or use another method.",
       "notSetUp": "Your face is not set up yet. Open Profile Setup in your profile.",
-      "alreadySet": "Your face is already set up. Delete it first to scan again.",
+      "alreadySet": "Your face is already set up. Ask an admin to clear it before you scan again.",
       "locked": "Too many tries. Wait 5 minutes or use another method.",
       "tabletAway": "This device is outside the meeting area.",
-      "notManager": "Only someone who manages this event can check others in."
-    }
+      "notManager": "Only someone who manages this event can check others in.",
+      "ownFace": "You can't clear your own face. Ask another admin.",
+      "notYourMember": "You can only clear faces for people in churches you administer.",
+      "noSavedFace": "This member has no saved face."
+    },
+    "checkInNow": "Check in with my face"
   }
 }

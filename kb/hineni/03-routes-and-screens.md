@@ -21,6 +21,7 @@ Source: `src/App.tsx`. Lazy-loaded chunks except Login and Home.
 | `/events/:eventId` | `EventDashboardScreen` | Live stats; role-adaptive |
 | `/events/:eventId/edit` | `EventEditScreen` | Admin manage |
 | `/events/:eventId/report` | `FullReportScreen` | Tabs: checked-in / defaulted / checked-out |
+| `/events/:eventId/entrance` | `EntranceScanScreen` | Tablet at the door: check people in by face (event managers) |
 | `/events/:eventId/scopes` | `ScopeBreakdownScreen` | Child scope attendance |
 | `/events/:eventId/audit` | `AuditLogScreen` | Admin audit trail |
 | `/profile` | `ProfileScreen` | |

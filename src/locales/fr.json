@@ -105,6 +105,29 @@
       "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères.",
       "failed": "Échec de la réinitialisation. Le lien a peut-être expiré.",
       "resetFailed": "Échec de la réinitialisation. Le lien a peut-être expiré."
+    },
+    "quick": {
+      "promptSubtitle": "Utilisez votre empreinte ou votre visage",
+      "turnOnTitle": "Activer la connexion rapide",
+      "unlockTitle": "Se connecter à Hineni",
+      "unavailable": "L’empreinte ou le déverrouillage par visage de ce téléphone n’est pas disponible. Utilisez votre mot de passe.",
+      "changed": "Les empreintes ou visages enregistrés sur ce téléphone ont changé. Connectez-vous avec votre mot de passe pour réactiver cette option.",
+      "passwordChanged": "Votre mot de passe enregistré ne fonctionne plus. Saisissez votre mot de passe pour vous connecter.",
+      "button": "Se connecter avec l’empreinte ou le visage",
+      "locked": "Hineni est verrouillé",
+      "unlock": "Déverrouiller avec l’empreinte ou le visage",
+      "usePassword": "Utiliser le mot de passe",
+      "offerTitle": "Se connecter plus vite la prochaine fois ?",
+      "offerBody": "Utilisez l’empreinte ou le déverrouillage par visage de ce téléphone pour ouvrir Hineni sans saisir votre mot de passe. Toute personne dont l’empreinte ou le visage est enregistré sur ce téléphone pourrait l’ouvrir.",
+      "turnOn": "Activer",
+      "turnOff": "Désactiver",
+      "notNow": "Pas maintenant",
+      "row": "Connexion par empreinte ou visage",
+      "on": "Activée. Touchez pour désactiver",
+      "off": "Ouvrez Hineni sans saisir votre mot de passe",
+      "turnOffTitle": "Désactiver la connexion par empreinte ou visage ?",
+      "turnOffBody": "Vous devrez saisir votre mot de passe pour vous connecter sur ce téléphone.",
+      "askPassword": "Saisissez votre mot de passe une fois pour l’activer."
     }
   },
   "common": {
@@ -1277,18 +1300,15 @@
       "row": "Pointage par visage",
       "title": "Configurer le pointage par visage",
       "offer": "Pointez aux événements avec votre visage",
-      "ready": "Votre visage est enregistré. Touchez pour le supprimer",
+      "ready": "Votre visage est enregistré. Seul un administrateur peut l’effacer",
       "checking": "Vérification…",
       "retry": "Vérification impossible. Touchez pour réessayer",
       "body": "La caméra scanne votre visage et enregistre ses mesures, pas une photo, dans votre profil d’église. Elles servent uniquement à pointer aux événements.",
-      "consent": "C’est facultatif et vous pouvez le supprimer ici à tout moment. Si vous avez moins de 18 ans, demandez d’abord à un parent ou tuteur.",
+      "consent": "C’est facultatif. Une fois enregistré, seul un administrateur de l’église peut l’effacer ; demandez-lui si vous voulez le retirer. Si vous avez moins de 18 ans, demandez d’abord à un parent ou tuteur.",
       "agree": "J’accepte, scanner mon visage",
       "notNow": "Pas maintenant",
       "failed": "Votre visage n’a pas pu être enregistré. Vérifiez votre connexion et réessayez.",
-      "deleteTitle": "Supprimer votre visage enregistré ?",
-      "deleteBody": "Vous ne pourrez plus pointer avec votre visage avant de le configurer à nouveau.",
-      "delete": "Supprimer mon visage",
-      "deleteFailed": "Le visage enregistré n’a pas pu être supprimé. Vérifiez votre connexion et réessayez."
+      "savedNotCheckedIn": "Votre visage est enregistré. Vous n’avez pas encore pointé."
     },
     "entrance": {
       "open": "Pointer les personnes par visage",
@@ -1300,18 +1320,23 @@
     },
     "reset": {
       "body": "Supprime le visage enregistré de ce membre pour qu’il puisse le configurer à nouveau.",
-      "action": "Réinitialiser le visage",
+      "action": "Effacer le visage enregistré",
       "confirm": "Supprimer le visage enregistré de ce membre ?",
-      "done": "C’est fait. Ce membre n’a plus de visage enregistré."
+      "done": "C’est fait. Ce membre n’a plus de visage enregistré.",
+      "failed": "Le visage enregistré n’a pas pu être effacé. Vérifiez votre connexion et réessayez."
     },
     "reasons": {
       "unclear": "Le scan n’était pas assez net. Réessayez avec plus de lumière.",
       "noMatch": "Cela ne correspond pas à votre visage enregistré. Réessayez avec plus de lumière ou utilisez une autre méthode.",
       "notSetUp": "Votre visage n’est pas encore configuré. Ouvrez la configuration dans votre profil.",
-      "alreadySet": "Votre visage est déjà configuré. Supprimez-le avant de recommencer.",
+      "alreadySet": "Votre visage est déjà enregistré. Demandez à un administrateur de l’effacer avant de scanner à nouveau.",
       "locked": "Trop de tentatives. Attendez 5 minutes ou utilisez une autre méthode.",
       "tabletAway": "Cet appareil est hors de la zone de la réunion.",
-      "notManager": "Seule une personne qui gère cet événement peut pointer les autres."
-    }
+      "notManager": "Seule une personne qui gère cet événement peut pointer les autres.",
+      "ownFace": "Vous ne pouvez pas effacer votre propre visage. Demandez à un autre administrateur.",
+      "notYourMember": "Vous ne pouvez effacer que les visages des personnes des églises que vous administrez.",
+      "noSavedFace": "Ce membre n’a pas de visage enregistré."
+    },
+    "checkInNow": "Pointer avec mon visage"
   }
 }

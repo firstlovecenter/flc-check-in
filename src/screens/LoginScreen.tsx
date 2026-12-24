@@ -8,6 +8,8 @@ import { Button } from '../components/ui/button'
 import { loginWithCredentials, logout } from '../utils/auth'
 import { verifyLoginEligibility } from '../utils/loginEligibility'
 import { friendlyErrorMessage } from '../utils/network'
+import { passwordSignInSucceeded, turnOffBiometricLogin, type Credentials } from '../utils/biometricLogin'
+import { BiometricLoginButton } from '../components/BiometricLogin'
 import { cn } from '../lib/utils'
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -60,12 +62,16 @@ export default function LoginScreen() {
     notLeader ? t('auth.signIn.leadersOnly') : '',
   )
 
-  async function handleSubmit(e: { preventDefault: () => void }) {
+  function handleSubmit(e: { preventDefault: () => void }) {
     e.preventDefault()
+    void signIn({ email, password }, true)
+  }
+
+  async function signIn(credentials: Credentials, typed: boolean) {
     setError('')
     setLoading(true)
     try {
-      const user = await loginWithCredentials(email, password)
+      const user = await loginWithCredentials(credentials.email, credentials.password)
       const eligibility = await verifyLoginEligibility(user)
       if (!eligibility.eligible) {
         logout()
@@ -73,9 +79,15 @@ export default function LoginScreen() {
         return
       }
 
+      if (typed) await passwordSignInSucceeded(credentials)
       navigate('/home')
     } catch (err: any) {
       logout()
+      if (!typed && [400, 401, 403].includes(err?.status)) {
+        turnOffBiometricLogin()
+        setError(t('auth.quick.passwordChanged'))
+        return
+      }
       setError(friendlyErrorMessage(err) || t('auth.signIn.genericError'))
     } finally {
       setLoading(false)
@@ -185,6 +197,8 @@ export default function LoginScreen() {
             </>
           )}
         </Button>
+
+        <BiometricLoginButton disabled={loading} onProblem={setError} onCredentials={(saved) => void signIn(saved, false)} />
       </form>
 
       <p className='mt-5 text-center text-xs text-muted-foreground'>

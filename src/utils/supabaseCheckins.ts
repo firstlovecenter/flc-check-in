@@ -1523,8 +1523,8 @@ export async function isFaceSetUp(): Promise<boolean | null> {
 /** Only call after the person has agreed to their face being stored. */
 export const enrolFace = (templates: number[][]) => faceRpc('face_enrol', { p_templates: templates, p_consent: true })
 
-/** The signed-in person's own face, or another member's when a superadmin resets it. */
-export const deleteFace = (memberId: string | null = null) => faceRpc('face_delete', { p_member_id: memberId })
+/** Admins only, for a member of a church they administer. Leaders can't clear their own. */
+export const clearMemberFace = (memberId: string) => faceRpc('face_delete', { p_member_id: memberId })
 
 export const faceCheckIn = ({ eventId, member, template, lat, lng, fingerprint }: {
   eventId: string

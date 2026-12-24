@@ -440,22 +440,31 @@ export default function CheckInFormScreen() {
   )
 }
 
-/** Scans the face, or first offers the setup when none is saved. */
+/** Checks in by face. Setting the face up here only saves it: checking in is a separate tap and scan. */
 function FacePanel({ online, onScan }: { online: boolean; onScan: (template: number[]) => Promise<ScanReply | null> }) {
   const { t } = useTranslation()
   const [saved, setSaved] = useState<boolean | null | undefined>(undefined)
   const [agreed, setAgreed] = useState(false)
+  const [justSetUp, setJustSetUp] = useState(false)
   useEffect(() => {
     if (online) void isFaceSetUp().catch(() => null).then(setSaved)
   }, [online])
   if (!online) return <Alert className='text-center'>{t('face.needsInternet')}</Alert>
   if (saved === undefined) return <Spinner fullPage={false} />
+  if (justSetUp) {
+    return (
+      <div className='flex flex-col gap-4'>
+        <Alert className='text-center'>{t('face.setup.savedNotCheckedIn')}</Alert>
+        <Button type='button' size='lg' className='w-full' onClick={() => setJustSetUp(false)}>{t('face.checkInNow')}</Button>
+      </div>
+    )
+  }
   // Null means the server couldn't say; scanning then gives the real answer.
   if (saved !== false) return <FaceCapture mode='check' onScan={([template]) => onScan(template)} />
   return (
     <div className='flex flex-col items-center gap-4 text-center'>
       <h2 className='m-0 text-lg font-bold text-foreground'>{t('face.setup.title')}</h2>
-      {agreed ? <FaceEnrolment onDone={() => setSaved(true)} /> : <FaceConsent onAgree={() => setAgreed(true)} />}
+      {agreed ? <FaceEnrolment onDone={() => { setJustSetUp(true); setSaved(true) }} /> : <FaceConsent onAgree={() => setAgreed(true)} />}
     </div>
   )
 }

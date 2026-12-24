@@ -9,6 +9,8 @@ import {
 import { syncGraphProfileForUserBackground } from '../utils/graphProfileSync'
 import LocationPermissionBanner from './LocationPermissionBanner'
 import { FaceSetupPrompt } from './FaceSetup'
+import { BiometricLoginOffer } from './BiometricLogin'
+import { useBiometricLoginOffer } from '../utils/biometricLogin'
 import Spinner from './Spinner'
 import { Button } from './ui/button'
 
@@ -25,6 +27,7 @@ const TOKEN_CHECK_INTERVAL_MS = 60_000
 
 export default function RequireAuth({ children }) {
   const { t } = useTranslation()
+  const loginOffer = useBiometricLoginOffer()
   const accessToken = localStorage.getItem('accessToken')
   const needsRefresh = accessToken && isTokenExpired(accessToken)
 
@@ -132,7 +135,8 @@ export default function RequireAuth({ children }) {
   return (
     <>
       <LocationPermissionBanner />
-      <FaceSetupPrompt />
+      {/* One popup at a time. */}
+      {loginOffer ? <BiometricLoginOffer offer={loginOffer} /> : <FaceSetupPrompt />}
       {children}
     </>
   )

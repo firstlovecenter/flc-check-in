@@ -1,4 +1,5 @@
--- Face check-in. NOT YET APPLIED. Replaces the phone-key biometric method (20261224194938).
+-- Face check-in. Applied to production 2026-12-24. Rollback: supabase/rollbacks/20261224234824_face_checkin.down.sql
+-- Replaces the phone-key biometric method (20261224194938).
 --
 -- The device turns a face into 128 numbers (a template); no photo is ever sent. Templates are
 -- stored and compared only here, and no function returns one or a match score.
@@ -42,17 +43,34 @@ begin
   return jsonb_build_object('ok', true, 'registered', exists (select 1 from public.member_faces where member_ids && v_ids));
 end $$;
 
--- Removes the caller's own face, or anyone's when the caller is a denomination admin.
-create function public.face_delete(p_member_id text default null)
+-- Only an admin over one of the member's churches may clear a saved face, and never their own:
+-- otherwise a leader could swap in someone else's. Denomination admins have nobody above them.
+create function public.face_delete(p_member_id text)
 returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare v_ids text[] := public.flc_caller_ids();
+declare
+  v_ids    text[] := public.flc_caller_ids();
+  v_scopes jsonb := coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb -> 'flc_scopes', '{}'::jsonb);
 begin
   if cardinality(v_ids) = 0 then return jsonb_build_object('ok', false, 'reason', 'identity_required'); end if;
-  if p_member_id is not null and not (p_member_id = any(v_ids)) then
-    if not public.flc_caller_is_denomination_admin() then return jsonb_build_object('ok', false, 'reason', 'forbidden'); end if;
-    v_ids := array[p_member_id];
+  if not public.flc_caller_is_denomination_admin() then
+    if p_member_id = any(v_ids)
+       or exists (select 1 from public.member_faces where member_ids @> array[p_member_id] and member_ids && v_ids) then
+      return jsonb_build_object('ok', false, 'reason', 'own_face');
+    end if;
+    if not exists (
+      select 1 from public.member_profiles p, jsonb_each_text(v_scopes) hat
+       where p.id = p_member_id and hat.value = 'admin'
+         and p.scope_ids -> split_part(hat.key, ':', 1) @> to_jsonb(substr(hat.key, strpos(hat.key, ':') + 1))) then
+      return jsonb_build_object('ok', false, 'reason', 'not_your_member');
+    end if;
   end if;
-  delete from public.member_faces where member_ids && v_ids;
+  delete from public.member_faces where member_ids @> array[p_member_id];
+  if not found then return jsonb_build_object('ok', false, 'reason', 'no_saved_face'); end if;
+  insert into public.audit_log (action, actor_id, actor_name, target_id, target_name)
+  values ('face.clear', v_ids[1],
+    (select nullif(trim(concat_ws(' ', first_name, last_name)), '') from public.member_profiles where id = any(v_ids) limit 1),
+    p_member_id,
+    (select nullif(trim(concat_ws(' ', first_name, last_name)), '') from public.member_profiles where id = p_member_id));
   return jsonb_build_object('ok', true);
 end $$;
 

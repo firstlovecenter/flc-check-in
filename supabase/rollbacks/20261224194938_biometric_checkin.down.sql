@@ -19,7 +19,8 @@ begin
   execute left(v_def, v_from - 1) || substr(v_def, v_to);
 end $do$;
 
-drop function public.biometric_challenge(uuid, text);
-drop function public.biometric_status(text);
-drop function public.biometric_accept(text[], uuid, text, text, text, text, text);
-drop table public.biometric_claims, public.biometric_challenges, public.biometric_keys;
+-- "if exists": 20261224234824_face_checkin.sql already drops most of these. Undo that one first.
+drop function if exists public.biometric_challenge(uuid, text);
+drop function if exists public.biometric_status(text);
+drop function if exists public.biometric_accept(text[], uuid, text, text, text, text, text);
+drop table if exists public.biometric_claims, public.biometric_challenges, public.biometric_keys;

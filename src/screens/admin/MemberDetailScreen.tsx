@@ -9,10 +9,11 @@ import { Badge } from '../../components/ui/badge'
 import { PaginationControls, useClientPagination } from '../../components/PaginationControls'
 import { cn } from '../../lib/utils'
 import {
-  deleteFace, getMemberProfile, listEventsAttendedByMember,
+  clearMemberFace, getMemberProfile, listEventsAttendedByMember,
 } from '../../utils/supabaseCheckins'
 import { getMemberById } from '../../utils/membersApi'
 import { getCurrentUser } from '../../utils/auth'
+import { faceReasonKey } from '../../utils/faceCheckIn'
 import { Button } from '../../components/ui/button'
 import { friendlyErrorMessage } from '../../utils/network'
 
@@ -64,22 +65,25 @@ function roleAssignments(member: any) {
   return entries.sort((a, b) => HIERARCHY_KEYS.indexOf(a.level as typeof HIERARCHY_KEYS[number]) - HIERARCHY_KEYS.indexOf(b.level as typeof HIERARCHY_KEYS[number]))
 }
 
-/** Lets a superadmin remove a saved face, so the member can set it up again. */
+/** Lets an admin clear a saved face, so the member can set it up again. The server checks whose member it is. */
 function FaceReset({ memberId }: { memberId: string }) {
   const { t } = useTranslation()
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [problem, setProblem] = useState('')
   async function reset() {
     if (!window.confirm(t('face.reset.confirm'))) return
     setState('busy')
-    const result = await deleteFace(memberId).catch(() => null)
-    setState(result?.ok ? 'done' : 'failed')
+    setProblem('')
+    const result = await clearMemberFace(memberId).catch(() => null)
+    setState(result?.ok ? 'done' : 'idle')
+    if (!result?.ok) setProblem(t(faceReasonKey(result?.reason) ?? 'face.reset.failed'))
   }
   return (
     <Section title={t('face.setup.row')}>
       <p className='m-0 mb-3 text-sm text-muted-foreground'>{t('face.reset.body')}</p>
       <Button type='button' variant='outline' disabled={state === 'busy' || state === 'done'} onClick={reset}>{t('face.reset.action')}</Button>
       {state === 'done' && <p role='status' className='m-0 mt-2 text-sm text-success'>{t('face.reset.done')}</p>}
-      {state === 'failed' && <p role='alert' className='m-0 mt-2 text-sm text-destructive'>{t('face.setup.deleteFailed')}</p>}
+      {problem && <p role='alert' className='m-0 mt-2 text-sm text-destructive'>{problem}</p>}
     </Section>
   )
 }
@@ -195,7 +199,7 @@ export default function MemberDetailScreen() {
               </div>
             </Section>
 
-            {getCurrentUser()?.isSuperAdmin && <FaceReset memberId={memberId} />}
+            {getCurrentUser()?.isAdmin && <FaceReset memberId={memberId} />}
 
             {/* Attendance */}
             <Section title={`${t('profile.attendanceStats')} (${events.length})`}>

@@ -9,6 +9,7 @@ import Spinner from './components/Spinner'
 import { ChurchFocusProvider } from './contexts/ChurchFocusContext'
 import OfflineBanner from './components/OfflineBanner'
 import { ToastHost } from './components/Toast'
+import { BiometricLock } from './components/BiometricLogin'
 import { getCurrentUser } from './utils/auth'
 
 // Lazy-load route screens so vendor chunks (leaflet, zxing, qrcode,
@@ -63,6 +64,7 @@ function UnknownRouteRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
+      <BiometricLock>
       <ChurchFocusProvider>
       <Suspense fallback={<RouteFallback />}>
       <Routes>
@@ -116,6 +118,7 @@ export default function App() {
       </Routes>
       </Suspense>
       </ChurchFocusProvider>
+      </BiometricLock>
       <UpdatePrompt />
       <OfflineBanner />
       <ToastHost />

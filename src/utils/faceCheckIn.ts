@@ -22,6 +22,9 @@ export function faceReasonKey(reason?: string): string | undefined {
     case 'face_not_set_up': return 'face.reasons.notSetUp'
     case 'face_already_set': return 'face.reasons.alreadySet'
     case 'face_locked': return 'face.reasons.locked'
+    case 'own_face': return 'face.reasons.ownFace'
+    case 'not_your_member': return 'face.reasons.notYourMember'
+    case 'no_saved_face': return 'face.reasons.noSavedFace'
     case 'admin_outside_fence': return 'face.reasons.tabletAway'
     case 'forbidden': return 'face.reasons.notManager'
     default: return undefined

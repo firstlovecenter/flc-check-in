@@ -19,24 +19,37 @@ except crypto generation.
 - Only callers with an exchanged token are counted, so nobody can lock out someone else.
 - **Unlock PIN entry** on the event page clears lockouts. It does not change the PIN, which rotates by itself.
 
-## Biometric (Face ID, Touch ID, fingerprint)
+## Biometric (face check-in)
 
-Migration `20261224194938_biometric_checkin` and the `biometric-checkin` edge function, live since 2026-12-24.
-Works in the apps only, not in a browser.
+Migration `20261224234824_face_checkin`, live since 2026-12-24. It replaces the phone-key method
+of `20261224194938_biometric_checkin`. Works in the native apps and in a browser. Recorded as `BIOMETRIC`.
 
-- The phone matches the face or finger. A match unlocks a private key in its secure chip, which signs
-  a one-time code. The edge function verifies the signature, then the normal `submit_checkin` rules apply.
-  No face or fingerprint data leaves the phone; the server keeps public keys in `biometric_keys`.
-- **Setup is optional.** After sign-in the apps offer it once on phones that can do it. **Not now** lasts until
-  the person signs out; Profile → **Profile Setup** → **Biometric check-in** sets it up later.
-- Someone who skipped it can still use the method: their first biometric check-in also sets up the phone.
-  So setup is only required at events that allow nothing else.
-- One active phone per member and one member per phone. Setting up a new phone replaces the old one.
-  Changing the faces or fingers saved on the phone makes a new key, registered at the next check-in.
-- Setup trusts whoever is signed in. It proves the same phone and its owner's face or finger, not that the
-  person at setup was the member.
-- Location is GPS only: unlike QR and PIN, it doesn't prove the person saw the venue screen.
-- Android needs a strong (class 3) sensor. Many Android face unlocks are weaker, so those phones use the fingerprint.
+- The device turns a face into 128 numbers (a template) and sends only those, never a photo. Nothing goes to an
+  outside face-recognition service. Templates are stored and compared in our own database (`member_faces`,
+  `member_face_templates`, pgvector). No RPC returns a template or a score.
+- **Setup is optional.** After sign-in the apps offer it once. **Not now** lasts until the person signs out;
+  Profile → **Profile Setup** → **Face check-in** sets it up. It asks for consent first.
+- **Setting up never checks anyone in**, even on the check-in screen. Checking in is its own tap and its own scan.
+- **On the member's own phone** (`face_checkin`): the scan must match the signed-in person's saved face, then the
+  normal `submit_checkin` rules apply. 10 failures lock the method for 5 minutes.
+- **On an entrance tablet** (`face_kiosk_checkin`, `/events/:eventId/entrance`): someone who manages the event signs
+  in and opens **Check people in by face**. The server looks for the face among that event's roster only, needs a
+  closer match, and refuses when two people are too similar. The tablet must be inside the meeting area.
+- Match limits: 0.42 on a phone, 0.55 on a tablet. Measured on public photos that are mostly not of African
+  faces, so check both with a pilot of our own members.
+- The photo check (anti-spoof model and a random head turn) runs on the device. The server can't verify it, so a
+  modified app could skip it. It has not been tried against real printed photos or replayed videos.
+- Setup trusts whoever is signed in.
+- **Only admins clear a saved face**, from the member's page (website and apps), and only for people in churches
+  they administer. Leaders can't clear their own, and neither can an admin, except a denomination admin.
+  `face_delete` enforces this and writes `face.clear` to the audit log.
+- Camera page for the native apps: `npm run build:face` → `dist-face/`, shown in a web view.
+
+## Fingerprint or face unlock for sign-in
+
+Separate from check-in, and only in the native apps. The phone keeps the email and password behind its own
+fingerprint or face match and asks at launch and after 5 minutes away. Adding a fingerprint or face to the phone
+wipes them. Code: `BiometricLogin.swift` (iOS), `BiometricLoginPlugin.java` + `src/utils/biometricLogin.ts` (Android).
 
 ## Venue screens
 

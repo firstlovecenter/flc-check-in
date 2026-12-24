@@ -718,7 +718,7 @@ export async function loginWithCredentials(email, password) {
     body: JSON.stringify({ email, password }),
   }, { timeoutMs: 12_000 });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || data.message || 'Login failed');
+  if (!res.ok) throw Object.assign(new Error(data.error || data.message || 'Login failed'), { status: res.status });
 
   const accessToken = data.accessToken || data.tokens?.accessToken
   if (!accessToken) throw new Error('Login failed')

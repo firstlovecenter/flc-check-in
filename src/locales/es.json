@@ -105,6 +105,29 @@
       "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
       "failed": "Error al restablecer. El enlace puede haber expirado.",
       "resetFailed": "Error al restablecer. El enlace puede haber expirado."
+    },
+    "quick": {
+      "promptSubtitle": "Usa tu huella o tu cara",
+      "turnOnTitle": "Activar el acceso rápido",
+      "unlockTitle": "Entrar en Hineni",
+      "unavailable": "La huella o el desbloqueo facial de este teléfono no está disponible. Usa tu contraseña.",
+      "changed": "Las huellas o caras guardadas en este teléfono han cambiado. Entra con tu contraseña para volver a activarlo.",
+      "passwordChanged": "Tu contraseña guardada ya no funciona. Escribe tu contraseña para entrar.",
+      "button": "Entrar con huella o cara",
+      "locked": "Hineni está bloqueado",
+      "unlock": "Desbloquear con huella o cara",
+      "usePassword": "Usar la contraseña",
+      "offerTitle": "¿Entrar más rápido la próxima vez?",
+      "offerBody": "Usa la huella o el desbloqueo facial de este teléfono para abrir Hineni sin escribir tu contraseña. Cualquier persona cuya huella o cara esté guardada en este teléfono podría abrirlo.",
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "notNow": "Ahora no",
+      "row": "Acceso con huella o cara",
+      "on": "Activado. Toca para desactivar",
+      "off": "Abre Hineni sin escribir tu contraseña",
+      "turnOffTitle": "¿Desactivar el acceso con huella o cara?",
+      "turnOffBody": "Tendrás que escribir tu contraseña para entrar en este teléfono.",
+      "askPassword": "Escribe tu contraseña una vez para activarlo."
     }
   },
   "common": {
@@ -1271,18 +1294,15 @@
       "row": "Registro facial",
       "title": "Configurar el registro facial",
       "offer": "Regístrate en los eventos con tu cara",
-      "ready": "Tu cara está configurada. Toca para eliminarla",
+      "ready": "Tu cara está configurada. Solo un administrador puede borrarla",
       "checking": "Comprobando…",
       "retry": "No se pudo comprobar. Toca para intentarlo de nuevo",
       "body": "La cámara escanea tu cara y guarda sus medidas, no una foto, en tu perfil de la iglesia. Solo se usan para registrarte en los eventos.",
-      "consent": "Es opcional y puedes eliminarlo aquí cuando quieras. Si tienes menos de 18 años, pregunta antes a tu madre, padre o tutor.",
+      "consent": "Es opcional. Una vez guardada, solo un administrador de la iglesia puede borrarla; pídeselo si quieres eliminarla. Si tienes menos de 18 años, pregunta antes a tu madre, padre o tutor.",
       "agree": "Acepto, escanear mi cara",
       "notNow": "Ahora no",
       "failed": "No se pudo guardar tu cara. Revisa tu conexión e inténtalo de nuevo.",
-      "deleteTitle": "¿Eliminar tu cara guardada?",
-      "deleteBody": "No podrás registrarte con tu cara hasta que la configures de nuevo.",
-      "delete": "Eliminar mi cara",
-      "deleteFailed": "No se pudo eliminar la cara guardada. Revisa tu conexión e inténtalo de nuevo."
+      "savedNotCheckedIn": "Tu cara está guardada. Aún no te has registrado en el evento."
     },
     "entrance": {
       "open": "Registrar personas por su cara",
@@ -1294,18 +1314,23 @@
     },
     "reset": {
       "body": "Elimina la cara guardada de este miembro para que pueda configurarla de nuevo.",
-      "action": "Restablecer cara guardada",
+      "action": "Borrar cara guardada",
       "confirm": "¿Eliminar la cara guardada de este miembro?",
-      "done": "Listo. Este miembro ya no tiene una cara guardada."
+      "done": "Listo. Este miembro ya no tiene una cara guardada.",
+      "failed": "No se pudo borrar la cara guardada. Revisa tu conexión e inténtalo de nuevo."
     },
     "reasons": {
       "unclear": "El escaneo no fue claro. Inténtalo de nuevo con mejor luz.",
       "noMatch": "No coincide con tu cara guardada. Inténtalo con mejor luz o usa otro método.",
       "notSetUp": "Tu cara aún no está configurada. Abre la configuración en tu perfil.",
-      "alreadySet": "Tu cara ya está configurada. Elimínala antes de escanear de nuevo.",
+      "alreadySet": "Tu cara ya está configurada. Pide a un administrador que la borre antes de escanear de nuevo.",
       "locked": "Demasiados intentos. Espera 5 minutos o usa otro método.",
       "tabletAway": "Este dispositivo está fuera del área de la reunión.",
-      "notManager": "Solo quien administra este evento puede registrar a otras personas."
-    }
+      "notManager": "Solo quien administra este evento puede registrar a otras personas.",
+      "ownFace": "No puedes borrar tu propia cara. Pídeselo a otro administrador.",
+      "notYourMember": "Solo puedes borrar caras de personas de las iglesias que administras.",
+      "noSavedFace": "Este miembro no tiene una cara guardada."
+    },
+    "checkInNow": "Registrarme con mi cara"
   }
 }

@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getCurrentUser } from '../utils/auth'
 import { faceReasonKey, FACE_SETUP_SKIPPED_KEY, isFaceSetUpAfterSignIn } from '../utils/faceCheckIn'
-import { deleteFace, enrolFace, isFaceSetUp } from '../utils/supabaseCheckins'
+import { enrolFace, isFaceSetUp } from '../utils/supabaseCheckins'
 import FaceCapture from './FaceCapture'
-import { Alert } from './ui/alert'
 import { Button } from './ui/button'
 import { Modal } from './ui/modal'
 import { ActionTile } from './ui/PoimenPrimitives'
@@ -47,14 +46,13 @@ export function FaceSetupRow() {
       <ActionTile
         title={t('face.setup.row')}
         subtitle={t(`face.setup.${subtitle}`)}
-        onClick={saved === undefined ? undefined : saved === null ? () => { void load() } : () => setOpen(true)}
-        showChevron={saved != null}
+        onClick={saved === null ? () => { void load() } : saved === false ? () => setOpen(true) : undefined}
+        showChevron={saved === false}
         icon={<FaceIcon size={18} />}
       />
       {open && saved === false && (
         <SetupModal dismissLabel={t('common.cancel')} onDismiss={close} onDone={() => { setSaved(true); close() }} />
       )}
-      {open && saved && <DeleteModal onDismiss={close} onDone={() => { setSaved(false); close() }} />}
     </>
   )
 }
@@ -103,30 +101,6 @@ export function FaceEnrolment({ onDone }: { onDone: () => void }) {
         return { ok: true, message: t('face.setup.ready') }
       }}
     />
-  )
-}
-
-function DeleteModal({ onDismiss, onDone }: { onDismiss: () => void; onDone: () => void }) {
-  const { t } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  async function remove() {
-    setBusy(true)
-    const result = await deleteFace().catch(() => null)
-    setBusy(false)
-    if (result?.ok) onDone()
-    else setFailed(true)
-  }
-  return (
-    <Modal open onClose={onDismiss} className='max-w-sm'>
-      <div className='flex flex-col items-center gap-4 text-center'>
-        <h2 className='m-0 text-lg font-bold text-foreground'>{t('face.setup.deleteTitle')}</h2>
-        <p className='m-0 text-sm text-muted-foreground'>{t('face.setup.deleteBody')}</p>
-        {failed && <Alert variant='destructive'>{t('face.setup.deleteFailed')}</Alert>}
-        <Button type='button' variant='destructive' size='lg' className='w-full' disabled={busy} onClick={remove}>{t('face.setup.delete')}</Button>
-        <Button type='button' variant='ghost' className='w-full' onClick={onDismiss}>{t('common.cancel')}</Button>
-      </div>
-    </Modal>
   )
 }
 

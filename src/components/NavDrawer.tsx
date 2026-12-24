@@ -96,12 +96,14 @@ export default function NavDrawer({ user }: { user?: AppUser | null }) {
 
   const activeItem = items.find((item) => isItemActive(item, pathname))
 
+  // The item itself is rebuilt on every render; depending on it re-measured forever.
+  const activeTo = activeItem?.to
   const measurePill = useCallback(() => {
-    if (!activeItem) return
-    const el = itemRefs.current[activeItem.to]
+    const el = activeTo ? itemRefs.current[activeTo] : null
     if (!el) return
-    setPill({ left: el.offsetLeft, width: el.offsetWidth, ready: true })
-  }, [activeItem])
+    const { offsetLeft: left, offsetWidth: width } = el
+    setPill((was) => (was.ready && was.left === left && was.width === width ? was : { left, width, ready: true }))
+  }, [activeTo])
 
   useLayoutEffect(() => {
     measurePill()

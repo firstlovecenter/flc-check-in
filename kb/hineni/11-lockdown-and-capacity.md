@@ -30,6 +30,9 @@ cannot check in, change anything or see member lists. Builds older than 2026-12-
 or venue screens. Working versions: Hineni iOS and Android
 1.1.0, FLC One iOS 1.1.0, FLC One Android 1.2.0, and anything later.
 
+Since `20261224234824_face_checkin`, biometric check-in also needs Hineni iOS 1.3.0, Hineni Android 1.3.0,
+FLC One iOS 1.4.0 or FLC One Android 1.5.0. Older versions keep every other method.
+
 ## Large events
 
 Measured on a 4-core test machine with 15 database connections, a 5,000-person roster and
