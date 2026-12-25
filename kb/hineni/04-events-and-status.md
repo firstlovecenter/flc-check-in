@@ -73,4 +73,9 @@ Present uses the success token; Absent uses destructive.
 
 `EventDashboard` polls the `get_event_dashboard_stats` RPC (Postgres does the
 counting; migration 027): creator 8s, admin 15s, monitor 30s, hidden tab 60s.
+
+Since `20261225003000_event_figures_and_creator_face_checkin`, a caller the server can't identify gets
+`identity_required`, never zeros. Clients renew the token, and otherwise keep the last figures or show "—".
+The breakdown (`get_event_scope_rollup`) and the list a row opens use the same rule (`scope_ids`), so they agree.
+Someone in two churches counts in both, so rows can add up to more than the total. People in none get their own row.
 A separate 60s poll refreshes event status. There is no Realtime subscription.

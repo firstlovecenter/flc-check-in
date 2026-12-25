@@ -24,7 +24,7 @@
 // Must not import ./supabase (that module imports this one).
 
 import { fetchWithTimeout } from './network'
-import { decodeJWT } from './auth'
+import { decodeJWT, refreshSessionDetailed } from './auth'
 
 // Also cleared by logout() in auth.ts (literal duplicated there to avoid an
 // import cycle — this module imports auth).
@@ -128,6 +128,18 @@ export async function getSupabaseAccessToken(): Promise<string | null> {
   if (cached && cached.uid !== uid) store(null) // different user signed in
 
   // No usable token: this request has to wait — unless we're backing off.
+  // A lapsed sign-in is renewed first. Without this the request went out as nobody, and a page left
+  // open past the end of an event lost its figures.
+  if (Number(decodeJWT(flcToken)?.exp) <= nowSec()) {
+    if (Date.now() < _retryAfterMs) return null
+    const renewed = await refreshSessionDetailed()
+    const fresh = renewed.status === 'ok' ? readFlcToken() : null
+    if (!fresh) {
+      noteFailure()
+      return null
+    }
+    return startExchange(fresh, uid)
+  }
   return startExchange(flcToken, uid)
 }
 

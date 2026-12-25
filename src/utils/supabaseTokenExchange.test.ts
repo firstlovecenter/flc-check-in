@@ -173,6 +173,25 @@ describe('decodeJWT', () => {
   })
 })
 
+describe('a lapsed sign-in', () => {
+  it('is renewed before the exchange, so requests never go out as nobody', async () => {
+    const fresh = flcToken({ userId: 'u1', exp: T0_SEC + 1800 })
+    storage.setItem('accessToken', flcToken({ userId: 'u1', exp: T0_SEC - 10 }))
+    fetchMock.mockImplementation(async (url: any) => String(url).includes('refresh-token')
+      ? new Response(JSON.stringify({ accessToken: fresh }), { status: 200 }) : mintedResponse())
+    expect(await getSupabaseAccessToken()).toBe('minted-1')
+    const exchange = fetchMock.mock.calls.find(([url]) => String(url).includes('flc-token-exchange'))!
+    expect(JSON.parse((exchange[1] as RequestInit).body as string).token).toBe(fresh)
+  })
+
+  it('that cannot be renewed gives no token and is not exchanged', async () => {
+    storage.setItem('accessToken', flcToken({ userId: 'u1', exp: T0_SEC - 10 }))
+    fetchMock.mockImplementation(async () => new Response('{}', { status: 401 }))
+    expect(await getSupabaseAccessToken()).toBeNull()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('flc-token-exchange'))).toBe(false)
+  })
+})
+
 describe('renewSupabaseIdentity', () => {
   afterEach(() => vi.unstubAllEnvs())
 

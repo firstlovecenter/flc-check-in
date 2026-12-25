@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Spinner from '../Spinner'
@@ -259,44 +259,42 @@ export default function CreateEventForm() {
     setSuperScopes((prev) => prev.filter((s) => `${s.level}:${s.id}` !== key))
   }
 
+  /** What still has to be filled in on a step, or null when it is complete. */
+  function missing(at: number): string | null {
+    const group = isSuperAdmin && superMode === 'group'
+    if (at === 0) {
+      if (!name.trim()) return t('createEvent.errors.nameRequired')
+      if (isSuperAdmin && !group && superScopes.length === 0) return t('createEvent.errors.scopeRequired')
+      if (group && !selectedScope) return t('createEvent.errors.groupRequired')
+      if (!isSuperAdmin && !selectedTargetScope) return t('createEvent.errors.chooseScope')
+    }
+    if (at === 1 && (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt))) return t('createEvent.errors.invalidSchedule')
+    if (at === 2) {
+      if (methods.length === 0) return t('createEvent.errors.methodRequired')
+      if (roles.length === 0 && !group) return t('createEvent.errors.roleRequired')
+      if (geofence.type === 'polygon' && (geofence.polygon || []).length < 3) return t('createEvent.errors.polygonVertices')
+    }
+    return null
+  }
+  const missingAnywhere = missing(0) ?? missing(1) ?? missing(2)
+
+  // Create appears where Continue was, so the second tap of a double tap must not create the event.
+  const steppedAt = useRef(0)
   function nextStep() {
-    setError(null)
-    if (step === 0) {
-      if (!name.trim()) { setError(t('createEvent.errors.nameRequired')); return }
-      if (isSuperAdmin && superMode === 'churches' && superScopes.length === 0) { setError(t('createEvent.errors.scopeRequired')); return }
-      if (isSuperAdmin && superMode === 'group' && selectedGroupIds.length === 0) { setError(t('createEvent.errors.groupRequired')); return }
-      if (!isSuperAdmin && !selectedTargetScope) { setError(t('createEvent.errors.chooseScope')); return }
-    }
-    if (step === 1 && (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt))) {
-      setError(t('createEvent.errors.invalidSchedule')); return
-    }
-    if (step === 2) {
-      if (methods.length === 0) { setError(t('createEvent.errors.methodRequired')); return }
-      if (roles.length === 0 && !(isSuperAdmin && superMode === 'group')) { setError(t('createEvent.errors.roleRequired')); return }
-      if (geofence.type === 'polygon' && (geofence.polygon || []).length < 3) { setError(t('createEvent.errors.polygonVertices')); return }
-    }
+    const problem = missing(step)
+    setError(problem)
+    if (problem) return
+    steppedAt.current = Date.now()
     setStep((current) => Math.min(3, current + 1))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (submitting || Date.now() - steppedAt.current < 600) return
     setError(null)
 
-    if (isSuperAdmin && superMode === 'churches' && superScopes.length === 0) {
-      setError(t('createEvent.errors.scopeRequired')); return
-    }
-    if (isSuperAdmin && superMode === 'group' && selectedGroupIds.length === 0) {
-      setError(t('createEvent.errors.groupRequired')); return
-    }
-    if (!isSuperAdmin && !selectedTargetScope) { setError(t('createEvent.errors.noScope')); return }
-    if (methods.length === 0) { setError(t('createEvent.errors.methodRequired')); return }
-    if (roles.length === 0 && !(isSuperAdmin && superMode === 'group')) { setError(t('createEvent.errors.roleRequired')); return }
-    if (geofence.type === 'polygon') {
-      if ((geofence.polygon || []).length < 3) {
-        setError(t('createEvent.errors.polygonVertices')); return
-      }
-    }
+    if (missingAnywhere) { setError(missingAnywhere); return }
 
     // Determine the DB anchor scope.
     // Multi-church: use first scope as anchor; snapshot will union all.
@@ -743,24 +741,6 @@ export default function CreateEventForm() {
           </p>
         </div>
       </Section>
-
-      <ProgressMorphButton
-        type='submit'
-        status={submitSuccess ? 'success' : submitting ? 'loading' : 'idle'}
-        disabled={
-          (isSuperAdmin && superMode === 'churches' && superScopes.length === 0) ||
-          (isSuperAdmin && superMode === 'group' && (selectedGroupIds.length === 0 || !selectedScope)) ||
-          (!isSuperAdmin && !selectedScope)
-          || (!isSuperAdmin && !selectedTargetScope)
-        }
-        idleLabel={
-          recurrencePattern !== 'none'
-            ? t('createEvent.createMultiple', { count: Math.max(2, Number(recurrenceCount)) })
-            : t('createEvent.createSingle')
-        }
-        loadingLabel={submitProgress || t('createEvent.creating')}
-        successLabel='Event Created'
-      />
       </fieldset>
 
       <div className='sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-lg backdrop-blur-xl lg:bottom-4'>
@@ -773,7 +753,24 @@ export default function CreateEventForm() {
           <button type='button' onClick={() => { setError(null); setStep((current) => current - 1) }} className='btn-pill btn-secondary min-h-11 flex-1 px-4 font-semibold'>{t('common.back')}</button>
         )}
         {step < 3 && (
-          <button type='button' onClick={nextStep} className='btn-pill btn-primary min-h-11 flex-1 px-4 font-semibold'>{t('common.continue')}</button>
+          <button type='button' onClick={nextStep} className={cn('btn-pill min-h-11 flex-1 px-4 font-semibold', missing(step) ? 'btn-secondary' : 'btn-primary')}>{t('common.continue')}</button>
+        )}
+        {step === 3 && (
+          <div className='flex-[2]'>
+          <ProgressMorphButton
+            type='submit'
+            status={submitSuccess ? 'success' : submitting ? 'loading' : 'idle'}
+            disabled={!!missingAnywhere}
+            className={cn(missingAnywhere && 'bg-secondary text-muted-foreground')}
+            idleLabel={
+              recurrencePattern !== 'none'
+                ? t('createEvent.createMultiple', { count: Math.max(2, Number(recurrenceCount)) })
+                : t('createEvent.createSingle')
+            }
+            loadingLabel={submitProgress || t('createEvent.creating')}
+            successLabel='Event Created'
+          />
+          </div>
         )}
       </div>
     </form>

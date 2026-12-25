@@ -1,5 +1,6 @@
 #if canImport(LocalAuthentication) && canImport(UIKit)
 import HineniCore
+import AppLanguage
 import SwiftUI
 
 extension View {
@@ -42,7 +43,7 @@ struct BiometricLockView: View {
                 .scaledToFit()
                 .frame(width: 96, height: 96)
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            Text("Locked")
+            Text(tr("Locked"))
                 .font(.title2.weight(.bold))
                 .foregroundStyle(HineniTheme.foreground)
             if let errorMessage { BannerAlert(kind: .error, message: errorMessage) }
@@ -50,7 +51,7 @@ struct BiometricLockView: View {
             HineniPrimaryButton(title: "Unlock with \(BiometricLogin.name)", systemImage: BiometricLogin.symbol) {
                 Task { await unlock() }
             }
-            Button("Use password instead") { login.signOut() }
+            Button(tr("Use password instead")) { login.signOut() }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(HineniTheme.brandPink)
         }
@@ -109,10 +110,10 @@ private struct BiometricLoginOffer: View {
                     .font(.system(size: 48))
                     .foregroundStyle(HineniTheme.brandPink)
                     .padding(.top, 28)
-                Text("Sign in with \(BiometricLogin.name)?")
+                Text(tr("Sign in with \(BiometricLogin.name)?"))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(HineniTheme.foreground)
-                Text("Open the app with \(BiometricLogin.name) instead of typing your password. Anyone whose face or finger is saved on this phone could open it.")
+                Text(tr("Open the app with \(BiometricLogin.name) instead of typing your password. Anyone whose face or finger is saved on this phone could open it."))
                     .font(.subheadline)
                     .foregroundStyle(HineniTheme.mutedForeground)
                     .multilineTextAlignment(.center)
@@ -149,17 +150,17 @@ struct BiometricLoginRow: View {
         if login.isOn || BiometricLogin.isAvailable {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle(isOn: Binding(get: { login.isOn }, set: { $0 ? ask() : login.turnOff() })) {
-                    Label("Sign in with \(BiometricLogin.name)", systemImage: BiometricLogin.symbol)
+                    Label(tr("Sign in with \(BiometricLogin.name)"), systemImage: BiometricLogin.symbol)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.foreground)
                 }
                 .tint(HineniTheme.brandPink)
                 if let errorMessage { BannerAlert(kind: .error, message: errorMessage) }
             }
-            .alert("Enter your password", isPresented: $isAsking) {
-                SecureField("Password", text: $password)
-                Button("Turn On") { Task { await turnOn() } }
-                Button("Cancel", role: .cancel) { password = "" }
+            .alert(tr("Enter your password"), isPresented: $isAsking) {
+                SecureField(tr("Password"), text: $password)
+                Button(tr("Turn On")) { Task { await turnOn() } }
+                Button(tr("Cancel"), role: .cancel) { password = "" }
             }
         }
     }

@@ -25,16 +25,29 @@ const run = async (scan: FaceScan, times: number, level = 150) => {
 }
 
 describe('FaceScan', () => {
-  it('check-in finishes after straight frames and the turn it asked for', async () => {
-    const { now, engine } = camera()
-    const scan = new FaceScan(engine, 'check', () => 0.9)
-    expect((await run(scan, 3)).prompt).toBe('right')
-    now.faces = [face(0.5)]
-    expect((await scan.next(image())).templates).toBeUndefined()
-    now.faces = [face(-0.5)]
+  it('check-in finishes on straight frames alone, with no head turn', async () => {
+    const { engine } = camera()
+    const scan = new FaceScan(engine, 'check')
+    expect((await run(scan, 2)).prompt).toBe('hold')
     const done = await scan.next(image())
     expect(done.templates).toHaveLength(1)
     expect(done.templates![0]).toHaveLength(128)
+  })
+
+  it('does not scan the same person twice until they step away', async () => {
+    const { now, engine } = camera()
+    const scan = new FaceScan(engine, 'check', person(1))
+    expect((await run(scan, 5)).prompt).toBe('next')
+    now.faces = []
+    await scan.next(image())
+    now.faces = [face()]
+    expect((await run(scan, 3)).templates).toHaveLength(1)
+  })
+
+  it('takes the next person straight after the last one', async () => {
+    const { now, engine } = camera()
+    now.who = person(2)
+    expect((await run(new FaceScan(engine, 'check', person(1)), 3)).templates).toHaveLength(1)
   })
 
   it('setup returns straight, left and right', async () => {
@@ -47,15 +60,15 @@ describe('FaceScan', () => {
     expect((await scan.next(image())).templates).toHaveLength(3)
   })
 
-  it('a photo or screen never gets to the head turn', async () => {
+  it('a photo or screen never finishes a check-in', async () => {
     const { now, engine } = camera()
     now.realness = 0.2
     expect((await run(new FaceScan(engine, 'check'), 3)).prompt).toBe('photo')
   })
 
-  it('someone else stepping in for the turn does not finish the scan', async () => {
+  it('someone else stepping in for the turn does not finish setup', async () => {
     const { now, engine } = camera()
-    const scan = new FaceScan(engine, 'check', () => 0)
+    const scan = new FaceScan(engine, 'enrol')
     await run(scan, 3)
     now.who = person(2)
     now.faces = [face(0.5)]
@@ -64,8 +77,8 @@ describe('FaceScan', () => {
 
   it('starts over when a second person appears or the face leaves', async () => {
     const { now, engine } = camera()
-    const scan = new FaceScan(engine, 'check', () => 0)
-    await run(scan, 3)
+    const scan = new FaceScan(engine, 'check')
+    await run(scan, 2)
     now.faces = [face(), face()]
     expect(await scan.next(image())).toEqual({ prompt: 'one_person', progress: 0 })
     now.faces = []

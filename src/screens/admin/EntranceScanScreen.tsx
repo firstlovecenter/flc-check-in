@@ -8,18 +8,24 @@ import { PageMainNarrow, PageShell } from '../../components/layout/PageShell'
 import ScreenHeader from '../../components/ScreenHeader'
 import { Alert } from '../../components/ui/alert'
 import { checkInReasonText } from '../../utils/checkInReasons'
+import { getCurrentUser } from '../../utils/auth'
 import { getDeviceFingerprint } from '../../utils/deviceFingerprint'
 import { friendlyErrorMessage } from '../../utils/network'
 import { entranceFaceCheckIn, getEvent } from '../../utils/supabaseCheckins'
 
-/** Runs on a manager's tablet at the door: people walk up and are checked in by face. The server decides who may run it. */
+/** Runs on the event creator's phone or tablet: people walk up and are checked in by face. The server enforces who may run it. */
 export default function EntranceScanScreen() {
   const { t } = useTranslation()
   const { eventId = '' } = useParams()
   const [event, setEvent] = useState<any>(null)
   const [error, setError] = useState('')
   useEffect(() => {
-    getEvent(eventId).then((e) => (e ? setEvent(e) : setError(t('checkin.eventNotFound')))).catch((err) => setError(friendlyErrorMessage(err)))
+    getEvent(eventId).then((e) => {
+      const user = getCurrentUser()
+      if (!e) setError(t('checkin.eventNotFound'))
+      else if (![user?.userId, user?.graphMemberId].includes(e.created_by_id)) setError(t('face.reasons.notManager'))
+      else setEvent(e)
+    }).catch((err) => setError(friendlyErrorMessage(err)))
   }, [eventId, t])
 
   // Keep the tablet's screen on.

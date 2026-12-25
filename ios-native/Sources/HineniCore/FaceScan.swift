@@ -24,7 +24,7 @@ public struct FaceScan: Sendable, Equatable {
         case "no_saved_face": return "This member has no saved face."
         case "face_locked": return "Too many tries. Wait 5 minutes or use another method."
         case "admin_outside_fence": return "This device is outside the meeting area."
-        case "forbidden": return "Only someone who manages this event can check others in."
+        case "forbidden": return "Only the person who created this event can check others in by face."
         default: return nil
         }
     }

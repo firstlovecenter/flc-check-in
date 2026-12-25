@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 #if canImport(Combine)
@@ -6,7 +7,6 @@ import Combine
 #endif
 
 struct EventDashboardView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var appState: AppState
 
     let eventId: String
@@ -18,6 +18,9 @@ struct EventDashboardView: View {
     /// The role used on this event: the one picked here, else the user's best for it.
     @State private var eventHat: RoleScope?
     @State private var stats: DashboardStats?
+    /// The last refresh failed. Figures already on screen stay; they are never replaced by zeros.
+    @State private var statsFailed = false
+    @State private var isDeleted = false
     @State private var rate: CheckInRate?
     @State private var rollupRows: [ScopeRollupRow] = []
     @State private var riskyCount = 0
@@ -45,6 +48,12 @@ struct EventDashboardView: View {
     private var eventNotStarted: Bool {
         guard let s = event?.startsAtDate else { return false }
         return s > Date()
+    }
+
+    /// Only the person who made the event may check others in by face; the server enforces it.
+    private var isCreator: Bool {
+        guard let creator = event?.created_by_id, let user = appState.currentUser else { return false }
+        return creator == user.userId || creator == user.graphMemberId
     }
 
     private var isCheckedIn: Bool {
@@ -92,7 +101,8 @@ struct EventDashboardView: View {
                     quickActionsOverlay(for: event)
                 }
             }
-            .navigationTitle(event?.name ?? "Event Dashboard")
+            .background(DismissWhen(isDeleted))
+            .navigationTitle(tr(event?.name ?? "Event Dashboard"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -103,7 +113,7 @@ struct EventDashboardView: View {
                             } label: {
                                 Image(systemName: "pencil")
                             }
-                            .accessibilityLabel("Edit Event")
+                            .accessibilityLabel(tr("Edit Event"))
                         }
                         if event != nil {
                             Button {
@@ -111,7 +121,7 @@ struct EventDashboardView: View {
                             } label: {
                                 Image(systemName: "ellipsis.circle")
                             }
-                            .accessibilityLabel("Event Quick Actions")
+                            .accessibilityLabel(tr("Event Quick Actions"))
                         }
                     }
                 }
@@ -136,12 +146,12 @@ struct EventDashboardView: View {
                 while !Task.isCancelled {
                     // Counting a large roster is the most expensive read in the app, so
                     // only the people running the event get the fast refresh.
-                    let seconds: Double = event?.created_by_id == appState.currentUser?.userId ? 8
+                    let seconds: Double = isCreator ? 8
                         : caps.canManage ? 15 : 60
                     let intervalNs = UInt64(seconds * Double.random(in: 0.85...1.15) * 1_000_000_000)
                     try? await Task.sleep(nanoseconds: intervalNs)
                     guard !Task.isCancelled else { break }
-                    if event?.effectiveStatus() == .ACTIVE {
+                    if event?.effectiveStatus() == .ACTIVE || stats == nil || statsFailed {
                         await refreshStatsOnly()
                     }
                 }
@@ -166,7 +176,7 @@ struct EventDashboardView: View {
             }
             .navigationDestination(isPresented: $showCheckIn) {
                 if let event {
-                    CheckInView(event: event) {
+                    CheckInView(event: event, onOpenDashboard: { showCheckIn = false }) {
                         Task { await loadAll() }
                     }
                 }
@@ -185,10 +195,10 @@ struct EventDashboardView: View {
                 NavigationStack {
                     Form {
                         Section {
-                            Text("This permanently deletes the event and all attendance records. Type DELETE to confirm.")
+                            Text(tr("This permanently deletes the event and all attendance records. Type DELETE to confirm."))
                                 .font(.subheadline)
                                 .foregroundStyle(HineniTheme.mutedForeground)
-                            TextField("Type DELETE", text: $deleteConfirmText).autocorrectionDisabled().submitLabel(.done)
+                            TextField(tr("Type DELETE"), text: $deleteConfirmText).autocorrectionDisabled().submitLabel(.done)
                                 .textInputAutocapitalization(.characters)
                                 .autocorrectionDisabled()
                         }
@@ -208,21 +218,21 @@ struct EventDashboardView: View {
                         }
                     }
                     .environment(\.actionErrors, ActionErrors()) // errors belong to the button that opened this sheet
-                .navigationTitle("Delete Event")
+                .navigationTitle(tr("Delete Event"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { showDeleteSheet = false }
+                            Button(tr("Cancel")) { showDeleteSheet = false }
                         }
                     }
                 }
             }
-            .alert("Unlock PIN entry?", isPresented: $showResetPinAlert) {
-                Button("Unlock") {
+            .alert(tr("Unlock PIN entry?"), isPresented: $showResetPinAlert) {
+                Button(tr("Unlock")) {
                     Task { await unlockPinEntry() }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(tr("Cancel"), role: .cancel) {}
             } message: {
-                Text("People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds.")
+                Text(tr("People locked out after 5 wrong PINs can try again straight away. The PIN itself keeps changing every 15 seconds."))
             }
             .sheet(isPresented: $showEndConfirm) {
                 NavigationStack {
@@ -246,11 +256,11 @@ struct EventDashboardView: View {
                     .padding(20)
                     .background(HineniTheme.background.ignoresSafeArea())
                     .environment(\.actionErrors, ActionErrors()) // errors belong to the button that opened this sheet
-                .navigationTitle("End Event")
+                .navigationTitle(tr("End Event"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { showEndConfirm = false }
+                            Button(tr("Cancel")) { showEndConfirm = false }
                         }
                     }
                 }
@@ -279,7 +289,7 @@ struct EventDashboardView: View {
                 )
             }
 
-            if caps.canManage && scopeFilter == nil && event.effectiveStatus() == .ACTIVE
+            if isCreator && scopeFilter == nil && event.effectiveStatus() == .ACTIVE
                 && event.allowed_check_in_methods.contains(.BIOMETRIC) {
                 HineniSecondaryButton(title: "Check People In by Face", systemImage: "person.crop.square") { showEntrance = true }
             }
@@ -323,7 +333,7 @@ struct EventDashboardView: View {
                         showQuickActionsMenu = false
                         showQRDisplay = true
                     } label: {
-                        Label("Venue QR & PIN", systemImage: "qrcode")
+                        Label(tr("Venue QR & PIN"), systemImage: "qrcode")
                             .font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 14)
@@ -337,7 +347,7 @@ struct EventDashboardView: View {
                             showQuickActionsMenu = false
                             showEditSheet = true
                         } label: {
-                            Label("Edit Event", systemImage: "pencil")
+                            Label(tr("Edit Event"), systemImage: "pencil")
                                 .font(.subheadline.weight(.medium))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 14)
@@ -351,7 +361,7 @@ struct EventDashboardView: View {
                                 showQuickActionsMenu = false
                                 Task { await extendBy(minutes: 30) }
                             } label: {
-                                Label("Extend +30 min", systemImage: "clock.badge.checkmark")
+                                Label(tr("Extend +30 min"), systemImage: "clock.badge.checkmark")
                                     .font(.subheadline.weight(.medium))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 14)
@@ -364,7 +374,7 @@ struct EventDashboardView: View {
                                 showQuickActionsMenu = false
                                 showEndConfirm = true
                             } label: {
-                                Label("End Event Now", systemImage: "stop.circle.fill")
+                                Label(tr("End Event Now"), systemImage: "stop.circle.fill")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(HineniTheme.absent)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -384,7 +394,7 @@ struct EventDashboardView: View {
 
     private func titleAndScopeSwitcher(_ event: CheckinEventRow) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(event.name)
+            Text(tr(event.name))
                 .font(.title2.weight(.bold))
                 .foregroundStyle(HineniTheme.foreground)
 
@@ -395,13 +405,13 @@ struct EventDashboardView: View {
                 return "\(event.scope_church_name ?? "") \(ScopeLevel(rawValue: event.scope_level)?.displayName ?? event.scope_level)"
             }()
             if !scopeTitle.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text(scopeTitle)
+                Text(tr(scopeTitle))
                     .font(.subheadline)
                     .foregroundStyle(HineniTheme.mutedForeground)
             }
 
             if let venue = event.venue_name, !venue.isEmpty {
-                Label(venue, systemImage: "mappin.and.ellipse")
+                Label(tr(venue), systemImage: "mappin.and.ellipse")
                     .font(.caption)
                     .foregroundStyle(HineniTheme.mutedForeground)
             }
@@ -411,7 +421,7 @@ struct EventDashboardView: View {
                     showRoleSwitcher = true
                 } label: {
                     HStack(spacing: 6) {
-                        Text(eventHat?.displayName ?? "Switch Role")
+                        Text(tr(eventHat?.displayName ?? "Switch Role"))
                             .font(.caption.weight(.semibold))
                         Image(systemName: "chevron.down")
                             .font(.caption2.weight(.bold))
@@ -429,20 +439,19 @@ struct EventDashboardView: View {
 
     private func liveStatsSection(_ event: CheckinEventRow) -> some View {
         let attended = stats?.attended ?? 0
-        let notYetPresent = stats?.absent ?? 0
-        let displayedAbsent = eventNotStarted ? 0 : notYetPresent
-        let expected = attended + notYetPresent
+        let displayedAbsent = eventNotStarted ? 0 : (stats?.absent ?? 0)
+        let expected = attended + (stats?.absent ?? 0)
         let pct = expected > 0 ? Int((Double(attended) / Double(expected) * 100.0).rounded()) : 0
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("LIVE CHECK-INS")
+                Text(tr("LIVE CHECK-INS"))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
                 Spacer()
                 if let updated = stats?.updated_at, !updated.isEmpty {
-                    Text("Updated \(HineniFormatting.formatShortTime(updated))")
+                    Text(tr("Updated \(HineniFormatting.formatShortTime(updated))"))
                         .font(.caption2)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
@@ -451,11 +460,11 @@ struct EventDashboardView: View {
             HineniCard {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("\(attended) of \(expected) present")
+                        Text(tr(stats == nil ? (statsFailed ? "Figures not loaded" : "Loading figures…") : "\(attended) of \(expected) present"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HineniTheme.foreground)
                         Spacer()
-                        Text("\(pct)%")
+                        Text(tr(stats == nil ? "—" : "\(pct)%"))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(HineniTheme.foreground)
                     }
@@ -466,8 +475,14 @@ struct EventDashboardView: View {
                     )
                     .tint(HineniTheme.present)
 
+                    if statsFailed {
+                        Text(tr(stats == nil ? "Check your connection, then pull down to try again." : "Couldn't refresh. These are the last figures we received."))
+                            .font(.caption)
+                            .foregroundStyle(HineniTheme.mutedForeground)
+                    }
+
                     if let rate, rate.recent > 0 {
-                        Label("\(rate.recent) check-in(s) in the last \(rate.windowMin) min", systemImage: "bolt.fill")
+                        Label(tr("\(rate.recent) check-in(s) in the last \(rate.windowMin) min"), systemImage: "bolt.fill")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(HineniTheme.present)
                     }
@@ -527,11 +542,11 @@ struct EventDashboardView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(tint)
             }
-            Text(label)
+            Text(tr(label))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(HineniTheme.foreground)
             Spacer()
-            Text("\(count)")
+            Text(tr(stats == nil ? "—" : "\(count)"))
                 .font(.title3.weight(.bold))
                 .foregroundStyle(tint)
             if showChevron {
@@ -547,15 +562,15 @@ struct EventDashboardView: View {
     private func inlineRollupSection(event: CheckinEventRow, childLevel: ScopeLevel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text((childLevel.childLabel ?? childLevel.displayName).uppercased())
+                Text(tr((childLevel.childLabel ?? childLevel.displayName).uppercased()))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
                 Spacer()
                 NavigationLink {
-                    ScopeBreakdownView(event: event, caps: caps)
+                    ScopeBreakdownView(event: event, caps: caps, scope: scopeFilter)
                 } label: {
-                    Text("See all")
+                    Text(tr("See all"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(HineniTheme.brandPink)
                 }
@@ -573,7 +588,7 @@ struct EventDashboardView: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(row.church_name ?? row.church_id)
+                                Text(tr(row.church_name ?? row.church_id))
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(HineniTheme.foreground)
                                 ProgressView(
@@ -582,7 +597,7 @@ struct EventDashboardView: View {
                                 )
                                 .tint(HineniTheme.present)
                             }
-                            Text("\(row.attended)/\(row.expected)")
+                            Text(tr("\(row.attended)/\(row.expected)"))
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
@@ -630,7 +645,7 @@ struct EventDashboardView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(color)
                     .frame(width: 28)
-                Text(title)
+                Text(tr(title))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HineniTheme.foreground)
                 Spacer()
@@ -642,12 +657,9 @@ struct EventDashboardView: View {
     }
 
     private func adminControlsCard(_ event: CheckinEventRow) -> some View {
-        let isCreator = event.created_by_id == appState.currentUser?.userId
-            || (appState.currentUser?.graphMemberId != nil && event.created_by_id == appState.currentUser?.graphMemberId)
-
-        return HineniCard {
+        HineniCard {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Admin Controls")
+                Text(tr("Admin Controls"))
                     .font(.headline)
                     .foregroundStyle(HineniTheme.foreground)
 
@@ -693,7 +705,7 @@ struct EventDashboardView: View {
                         deleteConfirmText = ""
                         showDeleteSheet = true
                     } label: {
-                        Text("Delete Event")
+                        Text(tr("Delete Event"))
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
@@ -732,44 +744,13 @@ struct EventDashboardView: View {
 
     private func refreshStatsOnly() async {
         guard let evt = event else { return }
-        let viewerIds = appState.currentUser.map { EventCaps.candidateMemberIds(user: $0) } ?? []
         let allowed = evt.scope_level == "special_group" ? nil : evt.allowed_roles
-
-        var explicitMemberIds: [String]? = nil
-        if let scopeFilter {
-            let profiles = (try? await SupabaseClient.shared.listEventScopeMembersWithProfiles(
-                eventId: eventId,
-                allowedRoles: allowed,
-                scopeLevel: scopeFilter.level,
-                scopeChurchId: scopeFilter.id
-            )) ?? []
-            explicitMemberIds = profiles.map(\.id)
-        } else if !caps.canManage && !caps.canViewFullEvent, let vs = caps.viewerScope {
-            let profiles = (try? await SupabaseClient.shared.listEventScopeMembersWithProfiles(
-                eventId: eventId,
-                allowedRoles: allowed,
-                scopeLevel: vs.level,
-                scopeChurchId: vs.id
-            )) ?? []
-            explicitMemberIds = profiles.map(\.id)
-        }
-
-        if let explicitMemberIds, explicitMemberIds.isEmpty {
-            let empty = DashboardStats(attended: 0, absent: 0, viewer_checked_in: false, updated_at: HineniDateParser.toISOString(Date()))
-            if stats != empty {
-                stats = empty
-            }
-        } else {
-            async let statsTask = SupabaseClient.shared.getEventDashboardStats(
-                eventId: eventId,
-                memberIds: explicitMemberIds,
-                allowedRoles: explicitMemberIds == nil ? allowed : nil,
-                notStarted: false,
-                viewerMemberIds: viewerIds
-            )
-            if let nextStats = try? await statsTask, nextStats != stats {
-                stats = nextStats
-            }
+        do {
+            let next = try await fetchStats(allowed: allowed)
+            if next != stats { stats = next }
+            statsFailed = false
+        } catch {
+            if !Task.isCancelled { statsFailed = true }
         }
 
         async let rateTask = SupabaseClient.shared.getEventCheckInRate(eventId: eventId)
@@ -778,7 +759,8 @@ struct EventDashboardView: View {
             if let nextRollup = try? await SupabaseClient.shared.getEventScopeRollup(
                 eventId: eventId,
                 childLevel: childLevel.rawValue,
-                allowedRoles: allowed
+                allowedRoles: allowed,
+                scope: scopeFilter
             ), nextRollup != rollupRows {
                 rollupRows = nextRollup
             }
@@ -789,6 +771,28 @@ struct EventDashboardView: View {
         if let nextRisk = try? await riskTask, nextRisk != riskyCount {
             riskyCount = nextRisk
         }
+    }
+
+    private func fetchStats(allowed: [String]?) async throws -> DashboardStats {
+        let viewerIds = appState.currentUser.map { EventCaps.candidateMemberIds(user: $0) } ?? []
+        let viewerScope = !caps.canManage && !caps.canViewFullEvent ? caps.viewerScope : nil
+        var memberIds: [String]?
+        if let level = scopeFilter?.level ?? viewerScope?.level, let id = scopeFilter?.id ?? viewerScope?.id {
+            let ids = try await SupabaseClient.shared.listEventScopeMembersWithProfiles(
+                eventId: eventId, allowedRoles: allowed, scopeLevel: level, scopeChurchId: id
+            ).map(\.id)
+            if ids.isEmpty {
+                return DashboardStats(attended: 0, absent: 0, viewer_checked_in: false, updated_at: HineniDateParser.toISOString(Date()))
+            }
+            memberIds = ids
+        }
+        return try await SupabaseClient.shared.getEventDashboardStats(
+            eventId: eventId,
+            memberIds: memberIds,
+            allowedRoles: memberIds == nil ? allowed : nil,
+            notStarted: false,
+            viewerMemberIds: viewerIds
+        )
     }
 
     private func togglePause(resume: Bool) async {
@@ -879,9 +883,24 @@ struct EventDashboardView: View {
             // Logged by the database (draft 051): an entry written from here would
             // refer to an event that no longer exists and be rejected.
             appState.showToast("Event deleted", kind: .info)
-            dismiss()
+            isDeleted = true
         } catch {
             appState.showToast(error.userMessage, kind: .error)
+        }
+    }
+}
+
+/// Closes the screen it sits in. Kept apart because a screen that reads `dismiss` itself is redrawn
+/// each time another opens on top of it, and with check-in open that never settled.
+private struct DismissWhen: View {
+    @Environment(\.dismiss) private var dismiss
+    let isDone: Bool
+
+    init(_ isDone: Bool) { self.isDone = isDone }
+
+    var body: some View {
+        Color.clear.onChange(of: isDone) { done in
+            if done { dismiss() }
         }
     }
 }
@@ -976,11 +995,11 @@ private struct EventLiveHeaderView: View {
                     .frame(width: 10, height: 10)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(label(for: currentPhase))
+                Text(tr(label(for: currentPhase)))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(currentTint)
                 if let text = timingText(for: currentPhase, now: now) {
-                    Text(text)
+                    Text(tr(text))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(currentTint.opacity(0.85))
@@ -988,7 +1007,7 @@ private struct EventLiveHeaderView: View {
             }
             Spacer()
             if currentPhase == .ended {
-                Text("Check-in closed")
+                Text(tr("Check-in closed"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(HineniTheme.mutedForeground)
             }

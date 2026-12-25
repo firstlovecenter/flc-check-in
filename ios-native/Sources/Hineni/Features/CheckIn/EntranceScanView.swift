@@ -1,16 +1,17 @@
 #if canImport(UIKit) && canImport(WebKit)
 import HineniCore
+import AppLanguage
 import SwiftUI
 import UIKit
 
-/// Runs on a manager's tablet at the door: people walk up and are checked in by face. The server decides who may run it.
+/// Runs on the event creator's device: people are checked in by face. The server refuses anyone else.
 struct EntranceScanView: View {
     @EnvironmentObject private var locationService: LocationService
     let event: CheckinEventRow
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Leave this screen open at the entrance. Each person looks at the camera, then turns their head when asked.")
+            Text(tr("Leave this screen open at the entrance, or hold it up to each person. They only need to look at the camera."))
                 .font(.subheadline)
                 .foregroundStyle(HineniTheme.mutedForeground)
                 .multilineTextAlignment(.center)
@@ -19,7 +20,7 @@ struct EntranceScanView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle(event.name)
+        .navigationTitle(tr(event.name))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             locationService.startUpdating()

@@ -21,30 +21,36 @@ export default function InlineScopeRollup({
   eventId,
   childLevel,
   allowedRoles,
+  scope,
+  attended,
   fullListTo,
 }: {
   eventId: string
   childLevel: string
   allowedRoles?: string[] | null
+  /** The church being looked at, or null for the whole event. */
+  scope: { level: string; id: string } | null
+  /** Present now. The rows are fetched again when it changes, so they match the headline. */
+  attended?: number
   fullListTo: string
 }) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<ScopeRollupRow[] | null>(null)
   const [failed, setFailed] = useState(false)
 
+  const rolesKey = (allowedRoles || []).join('|')
+  useEffect(() => { setRows(null) }, [eventId, childLevel, rolesKey, scope?.id])
   useEffect(() => {
     let cancelled = false
-    setRows(null)
-    setFailed(false)
-    getEventScopeRollup({ eventId, childLevel, allowedRoles })
-      .then((r) => { if (!cancelled) setRows(r) })
+    getEventScopeRollup({ eventId, childLevel, allowedRoles, scope })
+      .then((r) => { if (!cancelled) { setRows(r); setFailed(false) } })
       .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
-  }, [eventId, childLevel, (allowedRoles || []).join('|')])
+  }, [eventId, childLevel, rolesKey, scope?.level, scope?.id, attended])
 
   // A breakdown is supplementary — never block or clutter the dashboard when it
   // can't be produced.
-  if (failed || (rows && rows.length === 0)) return null
+  if ((failed && !rows) || (rows && rows.length === 0)) return null
 
   return (
     <div>

@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -73,12 +74,12 @@ struct ProfileView: View {
                             }
 
                             VStack(spacing: 4) {
-                                Text(member.map { [$0.titleName, $0.firstName, $0.middleName, $0.lastName].compactMap { $0 }.joined(separator: " ") } ?? user.fullName)
+                                Text(tr(member.map { [$0.titleName, $0.firstName, $0.middleName, $0.lastName].compactMap { $0 }.joined(separator: " ") } ?? user.fullName))
                                     .font(.title3.weight(.bold))
                                     .foregroundStyle(HineniTheme.foreground)
                                     .multilineTextAlignment(.center)
                                 if let email = member?.email ?? user.email {
-                                    Text(email)
+                                    Text(tr(email))
                                         .font(.caption)
                                         .foregroundStyle(HineniTheme.mutedForeground)
                                 }
@@ -94,7 +95,7 @@ struct ProfileView: View {
                     PoimenSectionCard(title: "Profile Setup", systemImage: "person.crop.circle.badge.checkmark", tone: HineniTheme.brandPink) {
                         VStack(spacing: 14) {
                             FaceSetupRow()
-                            BiometricLoginRow()
+                            if AppState.hasOwnSettings { BiometricLoginRow() }
                         }
                         .padding(10)
                     }
@@ -122,11 +123,11 @@ struct ProfileView: View {
                                     if let last = stats.lastCheckIn, !last.isEmpty {
                                         Divider().padding(.horizontal, 8)
                                         HStack {
-                                            Text("Last Check-In")
+                                            Text(tr("Last Check-In"))
                                                 .font(.caption)
                                                 .foregroundStyle(HineniTheme.mutedForeground)
                                             Spacer()
-                                            Text(HineniFormatting.formatShortTime(last))
+                                            Text(tr(HineniFormatting.formatShortTime(last)))
                                                 .font(.caption.weight(.semibold))
                                                 .foregroundStyle(HineniTheme.foreground)
                                         }
@@ -135,7 +136,7 @@ struct ProfileView: View {
                                     }
                                 }
                             } else {
-                                Text("No attendance records yet.")
+                                Text(tr("No attendance records yet."))
                                     .font(.subheadline)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                                     .padding(12)
@@ -155,10 +156,10 @@ struct ProfileView: View {
                                 if idx > 0 { Divider().padding(.horizontal, 8) }
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.level.displayName.uppercased())
+                                        Text(tr(item.level.displayName.uppercased()))
                                             .font(.caption2.weight(.bold))
                                             .foregroundStyle(HineniTheme.mutedForeground)
-                                        Text(item.name)
+                                        Text(tr(item.name))
                                             .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(HineniTheme.foreground)
                                     }
@@ -211,6 +212,11 @@ struct ProfileView: View {
                         }
                     }
 
+                    if AppState.hasOwnSettings {
+                    PoimenSectionCard(title: "Language", systemImage: "globe", tone: HineniTheme.mutedForeground) {
+                        LanguagePicker().padding(10)
+                    }
+
                     PoimenSectionCard(title: "Appearance & Account", systemImage: "moon.stars.fill", tone: HineniTheme.mutedForeground) {
                         VStack(spacing: 12) {
                             SquashToggle(
@@ -248,12 +254,13 @@ struct ProfileView: View {
                         }
                         .padding(10)
                     }
+                    }
                 }
             }
             .padding(16)
         }
         .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle("Profile")
+        .navigationTitle(tr("Profile"))
         .refreshable {
             await loadProfileData()
         }
@@ -264,10 +271,10 @@ struct ProfileView: View {
 
     private func statTile(label: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
+            Text(tr(label.uppercased()))
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(HineniTheme.mutedForeground)
-            Text(value)
+            Text(tr(value))
                 .font(.title2.weight(.bold))
                 .monospacedDigit()
                 .foregroundStyle(color)
@@ -280,11 +287,11 @@ struct ProfileView: View {
 
     private func contactRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label)
+            Text(tr(label))
                 .font(.caption)
                 .foregroundStyle(HineniTheme.mutedForeground)
             Spacer()
-            Text(value)
+            Text(tr(value))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(HineniTheme.foreground)
         }

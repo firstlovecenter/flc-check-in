@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -43,7 +44,7 @@ struct HineniPrimaryButton: View {
                         Image(systemName: systemImage)
                             .font(.body.weight(.semibold))
                     }
-                    Text(title)
+                    Text(tr(title))
                         .font(.body.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -73,7 +74,7 @@ struct HineniSecondaryButton: View {
                         Image(systemName: systemImage)
                             .font(.subheadline.weight(.semibold))
                     }
-                    Text(title)
+                    Text(tr(title))
                         .font(.subheadline.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -92,7 +93,7 @@ struct StatusPill: View {
     let color: Color
 
     var body: some View {
-        Text(text)
+        Text(tr(text))
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -165,11 +166,11 @@ struct BannerAlert: View {
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 if let title, !title.isEmpty {
-                    Text(title)
+                    Text(tr(title))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.foreground)
                 }
-                Text(message)
+                Text(tr(message))
                     .font(.subheadline)
                     .foregroundStyle(HineniTheme.foreground.opacity(0.9))
             }
@@ -195,10 +196,10 @@ struct EmptyStateView: View {
             Image(systemName: icon)
                 .font(.system(size: 36))
                 .foregroundStyle(HineniTheme.mutedForeground)
-            Text(title)
+            Text(tr(title))
                 .font(.headline)
                 .foregroundStyle(HineniTheme.foreground)
-            Text(message)
+            Text(tr(message))
                 .font(.subheadline)
                 .foregroundStyle(HineniTheme.mutedForeground)
                 .multilineTextAlignment(.center)
@@ -214,7 +215,7 @@ struct OfflineBannerView: View {
         HStack(spacing: 8) {
             Image(systemName: "wifi.slash")
                 .font(.caption.weight(.semibold))
-            Text("You are offline. Check-in requires an internet connection.")
+            Text(tr("You are offline. Check-in requires an internet connection."))
                 .font(.caption.weight(.medium))
         }
         .frame(maxWidth: .infinity)
@@ -241,7 +242,7 @@ struct ToastOverlay: View {
             Circle()
                 .fill(color)
                 .frame(width: 8, height: 8)
-            Text(toast.message)
+            Text(tr(toast.message))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white)
         }
@@ -261,7 +262,7 @@ struct LoadingView: View {
         VStack(spacing: 12) {
             ProgressView()
                 .tint(HineniTheme.brandPink)
-            Text(message)
+            Text(tr(message))
                 .font(.subheadline)
                 .foregroundStyle(HineniTheme.mutedForeground)
         }
@@ -304,7 +305,7 @@ struct AvatarInitialsView: View {
         ZStack {
             Circle()
                 .fill(HineniTheme.brandPink.opacity(0.16))
-            Text(initials)
+            Text(tr(initials))
                 .font(.system(size: size * 0.36, weight: .bold))
                 .foregroundStyle(HineniTheme.brandPink)
         }
@@ -390,7 +391,7 @@ struct PoimenSectionCard<Content: View, Trailing: View>: View {
                             .foregroundStyle(tone)
                     }
                 }
-                Text(title.uppercased())
+                Text(tr(title.uppercased()))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
@@ -422,7 +423,7 @@ struct TrailingCountPill: View {
     var color: Color = HineniTheme.mutedForeground
 
     var body: some View {
-        Text(text)
+        Text(tr(text))
             .font(.caption.weight(.bold))
             .monospacedDigit()
             .padding(.horizontal, 9)
@@ -468,12 +469,12 @@ struct PoimenActionRowLabel<Trailing: View>: View {
                     .foregroundStyle(tone)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(tr(title))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HineniTheme.foreground)
                     .lineLimit(1)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
+                    Text(tr(subtitle))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                         .lineLimit(1)
@@ -512,16 +513,16 @@ struct ProfileRoleCardView: View {
                         Circle()
                             .fill(tone.opacity(0.15))
                             .frame(width: 46, height: 46)
-                        Text(initials.isEmpty ? "FL" : initials)
+                        Text(tr(initials.isEmpty ? "FL" : initials))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(tone)
                     }
                     VStack(spacing: 2) {
-                        Text(hat.name)
+                        Text(tr(hat.name))
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(HineniTheme.foreground)
                             .lineLimit(1)
-                        Text("\(hat.level.displayName) · \(hat.source == .admin ? "Admin" : "Leader")")
+                        Text(tr("\(hat.level.displayName) · \(hat.source == .admin ? "Admin" : "Leader")"))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(HineniTheme.mutedForeground)
                             .lineLimit(1)

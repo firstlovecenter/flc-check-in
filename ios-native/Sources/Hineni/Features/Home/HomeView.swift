@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -115,7 +116,7 @@ struct HomeView: View {
                     hatPopoverOverlay
                 }
             }
-            .navigationTitle("Hineni")
+            .navigationTitle(tr("Hineni"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -124,7 +125,7 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "qrcode")
                     }
-                    .accessibilityLabel("Venue QR Display")
+                    .accessibilityLabel(tr("Venue QR Display"))
                 }
                 if canCreate {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -134,7 +135,7 @@ struct HomeView: View {
                             Image(systemName: "plus.circle.fill")
                                 .foregroundStyle(HineniTheme.brandPink)
                         }
-                        .accessibilityLabel("Create Event")
+                        .accessibilityLabel(tr("Create Event"))
                     }
                 }
             }
@@ -180,7 +181,7 @@ struct HomeView: View {
             .navigationDestination(for: HomeDestination.self) { dest in
                 switch dest {
                 case .checkIn(let evt):
-                    CheckInView(event: evt) {
+                    CheckInView(event: evt, onOpenDashboard: { navigationPath.append(.dashboard(evt)) }) {
                         checkedInEventIds.insert(evt.id)
                     }
                 case .dashboard(let evt):
@@ -198,7 +199,7 @@ struct HomeView: View {
 
             OriginAwarePopover(anchor: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("CHURCH IN FOCUS")
+                    Text(tr("CHURCH IN FOCUS"))
                         .font(.caption2.weight(.bold))
                         .tracking(0.8)
                         .foregroundStyle(HineniTheme.mutedForeground)
@@ -219,7 +220,7 @@ struct HomeView: View {
                         HStack {
                             Image(systemName: "square.grid.2x2.fill")
                                 .foregroundStyle(HineniTheme.brandPink)
-                            Text("All Roles & Cards…")
+                            Text(tr("All Roles & Cards…"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(HineniTheme.brandPink)
                             Spacer()
@@ -245,10 +246,10 @@ struct HomeView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(hat.name)
+                    Text(tr(hat.name))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.foreground)
-                    Text("\(hat.level.displayName) · \(hat.source == .admin ? "Admin" : "Leader")")
+                    Text(tr("\(hat.level.displayName) · \(hat.source == .admin ? "Admin" : "Leader")"))
                         .font(.caption2)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
@@ -271,14 +272,12 @@ struct HomeView: View {
         return df.string(from: Date()).uppercased()
     }
 
-    private var greetingHeadline: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let name = user?.firstName ?? user?.displayName ?? "Leader"
-        switch hour {
-        case 5..<12: return "Good morning, \(name)"
-        case 12..<17: return "Good afternoon, \(name)"
-        default: return "Good evening, \(name)"
-        }
+    private var greeting: (title: String, detail: String) {
+        Greetings.hineni(
+            name: user?.firstName ?? user?.displayName ?? tr("Leader"),
+            isAdmin: user?.isAdmin == true || user?.isSuperAdmin == true,
+            language: LanguageSettings.shared.language
+        )
     }
 
     private var headerCard: some View {
@@ -296,14 +295,19 @@ struct HomeView: View {
                         )
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(dateBanner)
+                        Text(tr(dateBanner))
                             .font(.caption2.weight(.bold))
                             .tracking(1)
                             .foregroundStyle(HineniTheme.mutedForeground)
 
-                        Text(greetingHeadline)
+                        Text(verbatim: greeting.title)
                             .font(.headline.weight(.bold))
                             .foregroundStyle(HineniTheme.foreground)
+                        if !greeting.detail.isEmpty {
+                            Text(verbatim: greeting.detail)
+                                .font(.caption)
+                                .foregroundStyle(HineniTheme.mutedForeground)
+                        }
                     }
                     Spacer()
                 }
@@ -320,7 +324,7 @@ struct HomeView: View {
                             Circle()
                                 .fill(HineniTheme.brandPink)
                                 .frame(width: 6, height: 6)
-                            Text(hatBadgeText)
+                            Text(tr(hatBadgeText))
                                 .font(.caption.weight(.semibold))
                                 .lineLimit(1)
                             if RoleScopes.isMultiRole(appState.availableHats) {
@@ -343,7 +347,7 @@ struct HomeView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "qrcode")
-                            Text("QR")
+                            Text(tr("QR"))
                         }
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 11)
@@ -442,14 +446,14 @@ struct HomeView: View {
                     .font(.title2)
                     .foregroundStyle(HineniTheme.brandPink)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Enable Location")
+                    Text(tr("Enable Location"))
                         .font(.subheadline.weight(.semibold))
-                    Text("Hineni checks your GPS against the venue geofence when you check in.")
+                    Text(tr("Hineni checks your GPS against the venue geofence when you check in."))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
                 Spacer()
-                Button("Allow") {
+                Button(tr("Allow")) {
                     locationService.requestPermissionIfNeeded()
                 }
                 .font(.caption.weight(.bold))
@@ -470,12 +474,12 @@ struct HomeView: View {
     private func liveSection(_ live: [CheckinEventRow]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("LIVE NOW")
+                Text(tr("LIVE NOW"))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.present)
                 Spacer()
-                Text("\(live.count)")
+                Text(tr("\(live.count)"))
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -507,7 +511,7 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 PulsingLiveDot()
-                Text(alreadyCheckedIn ? "Checked in" : (evt.status == .PAUSED ? "Check-in paused" : "Check-in open"))
+                Text(tr(alreadyCheckedIn ? "Checked in" : (evt.status == .PAUSED ? "Check-in paused" : "Check-in open")))
                     .font(.caption.weight(.bold))
                     .foregroundStyle(evt.status == .PAUSED && !alreadyCheckedIn ? HineniTheme.warning : HineniTheme.present)
                 Spacer()
@@ -516,7 +520,7 @@ struct HomeView: View {
                 } else if let pos = locationService.currentPosition,
                    let dist = GeoMath.distanceToEventMeters(pos, event: evt) {
                     let inside = GeoMath.pointInGeofence(pos, event: evt)
-                    Text(inside ? "Inside venue fence" : HineniFormatting.formatDistance(dist))
+                    Text(tr(inside ? "Inside venue fence" : HineniFormatting.formatDistance(dist)))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(inside ? HineniTheme.present : HineniTheme.brandPink)
                 }
@@ -531,18 +535,18 @@ struct HomeView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(evt.name)
+                Text(tr(evt.name))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(HineniTheme.foreground)
 
-                Text([
+                Text(tr([
                     evt.scope_church_name ?? ScopeLevel(rawValue: evt.scope_level)?.displayName,
                     evt.venue_name,
-                ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")))
                 .font(.subheadline)
                 .foregroundStyle(HineniTheme.mutedForeground)
 
-                Label(HineniFormatting.formatTimeRange(startsAt: evt.starts_at, endsAt: evt.ends_at), systemImage: "clock")
+                Label(tr(HineniFormatting.formatTimeRange(startsAt: evt.starts_at, endsAt: evt.ends_at)), systemImage: "clock")
                     .font(.caption)
                     .foregroundStyle(HineniTheme.mutedForeground)
 
@@ -755,12 +759,12 @@ struct EventCardView: View {
                             .padding(.top, 4)
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(event.name)
+                        Text(tr(event.name))
                             .font(.headline)
                             .foregroundStyle(HineniTheme.foreground)
                             .multilineTextAlignment(.leading)
                         if let scopeName = event.scope_church_name, !scopeName.isEmpty {
-                            Text("\(ScopeLevel(rawValue: event.scope_level)?.displayName ?? event.scope_level) · \(scopeName)")
+                            Text(tr("\(ScopeLevel(rawValue: event.scope_level)?.displayName ?? event.scope_level) · \(scopeName)"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
@@ -774,21 +778,21 @@ struct EventCardView: View {
                 }
 
                 HStack(spacing: 12) {
-                    Label(HineniFormatting.formatTimeRange(startsAt: event.starts_at, endsAt: event.ends_at), systemImage: "clock")
+                    Label(tr(HineniFormatting.formatTimeRange(startsAt: event.starts_at, endsAt: event.ends_at)), systemImage: "clock")
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
 
                 HStack(spacing: 10) {
                     if let venue = event.venue_name, !venue.isEmpty {
-                        Label(venue, systemImage: "mappin.and.ellipse")
+                        Label(tr(venue), systemImage: "mappin.and.ellipse")
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                             .lineLimit(1)
                     }
                     Spacer()
                     if let distanceText, effectiveStatus == .ACTIVE {
-                        Text(distanceText)
+                        Text(tr(distanceText))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(distanceText == "Inside venue fence" ? HineniTheme.present : HineniTheme.brandPink)
                     }
@@ -825,9 +829,9 @@ struct RoleSwitcherSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(event == nil
+                    Text(tr(event == nil
                         ? "Choose which leadership or admin role you are acting under. Check-in eligibility and dashboards adapt to the selected church & role."
-                        : "Choose the role to use for this event. Your Church in Focus stays the same.")
+                        : "Choose the role to use for this event. Your Church in Focus stays the same."))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
 
@@ -851,11 +855,11 @@ struct RoleSwitcherSheet: View {
                 .padding(16)
             }
             .background(HineniTheme.background.ignoresSafeArea())
-            .navigationTitle(event == nil ? "Church in Focus" : "Role for This Event")
+            .navigationTitle(tr(event == nil ? "Church in Focus" : "Role for This Event"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                    Button(tr("Done")) { dismiss() }
                 }
             }
         }

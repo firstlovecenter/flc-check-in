@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 
 struct RootView: View {
@@ -52,10 +53,10 @@ struct SplashView: View {
                         .font(.system(size: 40))
                         .foregroundStyle(.white)
                 }
-                Text("Hineni")
+                Text(tr("Hineni"))
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(.white)
-                Text("FLC Check-In")
+                Text(tr("FLC Check-In"))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.white.opacity(0.85))
                 ProgressView()

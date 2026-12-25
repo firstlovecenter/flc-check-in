@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && canImport(MapKit) && canImport(UIKit)
+import AppLanguage
 import SwiftUI
 import MapKit
 import UIKit
@@ -57,9 +58,9 @@ struct GeofenceMapPickerView: View {
                             searchQuery = ""
                         } label: {
                             VStack(alignment: .leading) {
-                                Text(place.name).font(.subheadline.weight(.semibold))
+                                Text(tr(place.name)).font(.subheadline.weight(.semibold))
                                 if !place.address.isEmpty {
-                                    Text(place.address).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                                    Text(tr(place.address)).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                                 }
                             }
                         }
@@ -67,7 +68,7 @@ struct GeofenceMapPickerView: View {
                     .frame(maxHeight: 200)
                     .listStyle(.plain)
                 } else if let searchMessage {
-                    Text(searchMessage)
+                    Text(tr(searchMessage))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,7 +96,7 @@ struct GeofenceMapPickerView: View {
             VStack(spacing: 10) {
                 if mode == .circle {
                     HStack {
-                        Text("Radius: \(Int(radiusM))m")
+                        Text(tr("Radius: \(Int(radiusM))m"))
                             .font(.subheadline.weight(.semibold))
                             .monospacedDigit()
                         Slider(value: $radiusM, in: 25...1000, step: 25)
@@ -104,16 +105,16 @@ struct GeofenceMapPickerView: View {
                     }
                 } else {
                     HStack {
-                        Text("Tap map to add vertices (\(polygonCoords.count))")
+                        Text(tr("Tap map to add vertices (\(polygonCoords.count))"))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                         Spacer()
-                        Button("Undo") {
+                        Button(tr("Undo")) {
                             if !polygonCoords.isEmpty { polygonCoords.removeLast() }
                             selectedVenueId = nil
                         }
                         .disabled(polygonCoords.isEmpty)
-                        Button("Clear") {
+                        Button(tr("Clear")) {
                             polygonCoords.removeAll()
                             selectedVenueId = nil
                         }
@@ -149,11 +150,11 @@ struct GeofenceMapPickerView: View {
         }
         .onChange(of: searchQuery) { _ in searchNow = 0 }
         .task(id: "\(searchNow)|\(searchQuery)") { await runSearch() }
-        .navigationTitle("Venue Geofence")
+        .navigationTitle(tr("Venue Geofence"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button(tr("Cancel")) { dismiss() }
             }
         }
         .onAppear {
@@ -175,12 +176,12 @@ struct GeofenceMapPickerView: View {
     private var savedLocationsStrip: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("SAVED LOCATIONS")
+                Text(tr("SAVED LOCATIONS"))
                     .font(.caption2.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
                 Spacer()
-                Button(showSavePrompt ? "Cancel" : "+ Save current") {
+                Button(tr(showSavePrompt ? "Cancel" : "+ Save current")) {
                     if !showSavePrompt {
                         saveVenueTitle = venueName.trimmingCharacters(in: .whitespacesAndNewlines)
                     }
@@ -192,10 +193,10 @@ struct GeofenceMapPickerView: View {
 
             if showSavePrompt {
                 HStack(spacing: 8) {
-                    TextField("Location name", text: $saveVenueTitle).nameKeyboard()
+                    TextField(tr("Location name"), text: $saveVenueTitle).nameKeyboard()
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
-                    Button("Save") {
+                    Button(tr("Save")) {
                         saveCurrentBoundary()
                     }
                     .font(.caption.weight(.bold))
@@ -216,7 +217,7 @@ struct GeofenceMapPickerView: View {
                                 HStack(spacing: 5) {
                                     Image(systemName: venue.isPolygon ? "hexagon.fill" : "circle.inset.filled")
                                         .font(.caption2)
-                                    Text(venue.name)
+                                    Text(tr(venue.name))
                                         .font(.caption.weight(.semibold))
                                         .lineLimit(1)
                                 }

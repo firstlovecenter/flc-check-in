@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -27,10 +28,10 @@ struct LoginView: View {
                             .frame(width: 116, height: 116)
                             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                             .shadow(color: HineniTheme.brandPink.opacity(0.28), radius: 16, x: 0, y: 7)
-                        Text("Hineni")
+                        Text(tr("Hineni"))
                             .font(.system(size: 32, weight: .bold))
                             .foregroundStyle(HineniTheme.foreground)
-                        Text("First Love Church Check-In")
+                        Text(tr("First Love Church Check-In"))
                             .font(.subheadline)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
@@ -38,15 +39,15 @@ struct LoginView: View {
 
                     HineniCard(padding: 20) {
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Leader Sign In")
+                            Text(tr("Leader Sign In"))
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(HineniTheme.foreground)
 
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Email")
+                                Text(tr("Email"))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(HineniTheme.mutedForeground)
-                                TextField("leader@firstlovecenter.com", text: $email)
+                                TextField(tr("leader@firstlovecenter.com"), text: $email)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .keyboardType(.emailAddress)
@@ -60,15 +61,15 @@ struct LoginView: View {
                             }
 
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Password")
+                                Text(tr("Password"))
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(HineniTheme.mutedForeground)
                                 HStack {
                                     Group {
                                         if showPassword {
-                                            TextField("Enter your password", text: $password)
+                                            TextField(tr("Enter your password"), text: $password)
                                         } else {
-                                            SecureField("Enter your password", text: $password)
+                                            SecureField(tr("Enter your password"), text: $password)
                                         }
                                     }
                                     .textContentType(.password)
@@ -91,7 +92,7 @@ struct LoginView: View {
 
                             HStack {
                                 Spacer()
-                                Button("Forgot password?") {
+                                Button(tr("Forgot password?")) {
                                     showForgotPassword = true
                                 }
                                 .font(.subheadline.weight(.medium))
@@ -122,7 +123,7 @@ struct LoginView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "qrcode")
-                            Text("Open Venue QR / PIN Display")
+                            Text(tr("Open Venue QR / PIN Display"))
                         }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.brandPink)
@@ -132,7 +133,7 @@ struct LoginView: View {
                         .clipShape(Capsule())
                     }
 
-                    Text("For First Love Church leaders & administrators.")
+                    Text(tr("For First Love Church leaders & administrators."))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                         .padding(.bottom, 20)
@@ -187,10 +188,10 @@ struct ForgotPasswordView: View {
     var body: some View {
         Form {
             Section {
-                Text("Enter your First Love Church account email. We will send a reset token to your inbox.")
+                Text(tr("Enter your First Love Church account email. We will send a reset token to your inbox."))
                     .font(.subheadline)
                     .foregroundStyle(HineniTheme.mutedForeground)
-                TextField("Email address", text: $email)
+                TextField(tr("Email address"), text: $email)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.emailAddress)
@@ -222,15 +223,15 @@ struct ForgotPasswordView: View {
             }
 
             Section {
-                Button("I already have a reset token") {
+                Button(tr("I already have a reset token")) {
                     showResetView = true
                 }
             }
         }
-        .navigationTitle("Forgot Password")
+        .navigationTitle(tr("Forgot Password"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button(tr("Close")) { dismiss() }
             }
         }
         .navigationDestination(isPresented: $showResetView) {
@@ -264,15 +265,15 @@ struct ResetPasswordView: View {
 
     var body: some View {
         Form {
-            Section("Reset Token") {
-                TextField("Paste token from email", text: $token)
+            Section(tr("Reset Token")) {
+                TextField(tr("Paste token from email"), text: $token)
                     .submitLabel(.done)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
-            Section("New Password") {
-                SecureField("New password", text: $newPassword).textContentType(.newPassword).submitLabel(.done)
-                SecureField("Confirm new password", text: $confirmPassword).textContentType(.newPassword).submitLabel(.done)
+            Section(tr("New Password")) {
+                SecureField(tr("New password"), text: $newPassword).textContentType(.newPassword).submitLabel(.done)
+                SecureField(tr("Confirm new password"), text: $confirmPassword).textContentType(.newPassword).submitLabel(.done)
             }
             if let errorMessage {
                 Section {
@@ -296,7 +297,7 @@ struct ResetPasswordView: View {
                 .listRowBackground(Color.clear)
             }
         }
-        .navigationTitle("Reset Password")
+        .navigationTitle(tr("Reset Password"))
     }
 
     private func reset() async {

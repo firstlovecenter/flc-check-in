@@ -17,15 +17,25 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "AppLanguage",
+            path: "Sources/AppLanguage",
+            resources: [.process("Resources")]
+        ),
+        .target(
             name: "HineniCore",
             path: "Sources/HineniCore"
         ),
         .target(
             name: "Hineni",
-            dependencies: ["HineniCore"],
+            dependencies: ["AppLanguage", "HineniCore"],
             path: "Sources/Hineni",
             // FacePage is copied from ../dist-face (npm run build:face).
             resources: [.process("Resources"), .copy("FacePage")]
+        ),
+        .testTarget(
+            name: "AppLanguageTests",
+            dependencies: ["AppLanguage"],
+            path: "Tests/AppLanguageTests"
         ),
         .testTarget(
             name: "HineniCoreTests",

@@ -1,4 +1,5 @@
 #if canImport(UIKit) && canImport(WebKit)
+import AppLanguage
 import HineniCore
 import SwiftUI
 import WebKit
@@ -24,7 +25,7 @@ struct FaceScanView: View {
 
     var body: some View {
         if #available(iOS 16.4, *) {
-            FacePage(options: "mode=\(mode.rawValue)&repeat=\(repeats ? 1 : 0)&theme=\(colorScheme == .dark ? "dark" : "light")", onScan: onScan)
+            FacePage(options: "mode=\(mode.rawValue)&repeat=\(repeats ? 1 : 0)&theme=\(colorScheme == .dark ? "dark" : "light")&lang=\(LanguageSettings.shared.language.rawValue)", onScan: onScan)
         } else {
             BannerAlert(kind: .warning, title: "Update Your iPhone", message: "Face scanning needs iOS 16.4 or later. Update in Settings, or use another check-in method.")
         }
@@ -47,10 +48,11 @@ private struct FacePage: UIViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "face")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.uiDelegate = context.coordinator
+        view.navigationDelegate = context.coordinator
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
-        view.scrollView.bounces = false
+        view.scrollView.isScrollEnabled = false // Lets a drag scroll the screen around it.
         context.coordinator.onScan = onScan
         if let url = URL(string: "\(Self.scheme)://localhost/index.html#\(options)") { view.load(URLRequest(url: url)) }
         return view
@@ -66,15 +68,23 @@ private struct FacePage: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
         var onScan: @MainActor (FaceScan) async -> ScanReply? = { _ in nil }
+        private var restarts = 0
+
+        /// iOS stops the page when memory runs short, which would leave a dead camera view.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            guard restarts < 2 else { return }
+            restarts += 1
+            webView.reload()
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? String, let view = message.webView else { return }
             Task { @MainActor [weak view, onScan] in
                 var reply = "null"
                 if let scan = FaceScan(json: body), let answer = await onScan(scan),
-                   let data = try? JSONSerialization.data(withJSONObject: ["ok": answer.ok, "message": answer.message]) {
+                   let data = try? JSONSerialization.data(withJSONObject: ["ok": answer.ok, "message": tr(answer.message)]) {
                     reply = String(decoding: data, as: UTF8.self)
                 }
                 view?.evaluateJavaScript("window.faceReply(\(reply))", completionHandler: nil)
@@ -91,24 +101,39 @@ private struct FacePage: UIViewRepresentable {
     }
 }
 
-/// Serves the FacePage folder and nothing else.
+/// Serves the FacePage folder and nothing else. Reads in the background: the files are several
+/// megabytes, and reading them on the main thread held the whole app up.
+@MainActor
 private final class BundledFiles: NSObject, WKURLSchemeHandler {
+    private var open: Set<ObjectIdentifier> = []
+
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url, !url.path.contains(".."),
-              let file = Bundle.module.url(forResource: "FacePage", withExtension: nil)?.appendingPathComponent(url.path),
-              let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
-                "Content-Type": Self.type(of: file.pathExtension), "Content-Length": String(data.count),
-              ]) else {
+              let file = Bundle.module.url(forResource: "FacePage", withExtension: nil)?.appendingPathComponent(url.path) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        task.didReceive(response)
-        task.didReceive(data)
-        task.didFinish()
+        let id = ObjectIdentifier(task)
+        open.insert(id)
+        Task {
+            let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: file) }.value
+            // Answering a task the page has given up on crashes the app.
+            guard open.remove(id) != nil else { return }
+            guard let data, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+                "Content-Type": Self.type(of: file.pathExtension), "Content-Length": String(data.count),
+            ]) else {
+                task.didFailWithError(URLError(.fileDoesNotExist))
+                return
+            }
+            task.didReceive(response)
+            task.didReceive(data)
+            task.didFinish()
+        }
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
+        open.remove(ObjectIdentifier(task))
+    }
 
     private static func type(of pathExtension: String) -> String {
         switch pathExtension {

@@ -1262,7 +1262,8 @@
     "noEligible": "No eligible members in this scope.",
     "present": "Present",
     "absent": "Absent",
-    "viewLevel": "View {{level}}"
+    "viewLevel": "View {{level}}",
+    "inSeveral": "Some people belong to more than one of these churches and are counted in each, so the rows can add up to more than the total."
   },
   "fields": {
     "attendanceTapHint": "Tap to type a number",
@@ -1285,6 +1286,7 @@
     "scan": {
       "loading": "Getting the camera ready…",
       "look": "Look straight at the camera",
+      "next": "Next person, please",
       "one_person": "Only one person at a time, please",
       "closer": "Move a little closer",
       "light": "It’s too dark. Face a light",
@@ -1296,6 +1298,7 @@
       "cameraBlocked": "The camera is blocked. Allow it in your settings, then try again",
       "cameraMissing": "The camera isn’t available. Close other apps using it, then try again",
       "loadFailed": "Face scanning couldn’t start. Check your connection and try again",
+      "switchCamera": "Switch camera",
       "retry": "Try again"
     },
     "needsInternet": "Face check-in needs an internet connection.",
@@ -1316,7 +1319,7 @@
     "entrance": {
       "open": "Check people in by face",
       "title": "Face check-in",
-      "hint": "Leave this screen open at the entrance. Each person looks at the camera, then turns their head when asked.",
+      "hint": "Leave this screen open at the entrance, or hold it up to each person. They only need to look at the camera.",
       "welcome": "Welcome, {{name}}",
       "already": "{{name}} is already checked in",
       "noMatch": "Not recognised. Try again, or use another way to check in"
@@ -1335,7 +1338,7 @@
       "alreadySet": "Your face is already set up. Ask an admin to clear it before you scan again.",
       "locked": "Too many tries. Wait 5 minutes or use another method.",
       "tabletAway": "This device is outside the meeting area.",
-      "notManager": "Only someone who manages this event can check others in.",
+      "notManager": "Only the person who created this event can check others in by face.",
       "ownFace": "You can't clear your own face. Ask another admin.",
       "notYourMember": "You can only clear faces for people in churches you administer.",
       "noSavedFace": "This member has no saved face."

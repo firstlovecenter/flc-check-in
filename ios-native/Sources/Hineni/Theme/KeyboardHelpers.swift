@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && canImport(UIKit)
+import AppLanguage
 import SwiftUI
 import UIKit
 
@@ -23,7 +24,7 @@ extension View {
         toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") {
+                Button(tr("Done")) {
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
             }

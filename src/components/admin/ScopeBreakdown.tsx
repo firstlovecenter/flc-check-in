@@ -12,6 +12,8 @@ import {
   type ChildScopeLeader,
 } from '../../utils/membersApi'
 import { getCurrentUser, SCOPE_LEVELS } from '../../utils/auth'
+import { getEventScopeRollup, type ScopeRollupRow } from '../../utils/supabaseCheckins'
+import { friendlyErrorMessage } from '../../utils/network'
 import { useEventEligibility } from '../../hooks/useEventEligibility'
 import { useRefreshSignal } from '../../hooks/useRefreshSignal'
 import { PaginationControls, useClientPagination } from '../PaginationControls'
@@ -91,78 +93,49 @@ export default function ScopeBreakdown({ eventId }) {
 
   const childLevel = currentLevel ? childScopeLevel(currentLevel) : null
 
-  const { groups, unassignedRows } = useMemo(() => {
-    if (!childLevel) return { groups: [], unassignedRows: [] }
-    // Still waiting on the graph child list — don't dump every eligible
-    // member into a flat "unassigned" list (that is what installed PWAs were
-    // showing when getChildChurches was slow/failed vs the browser).
-    if (childChurches === null) return { groups: [], unassignedRows: [] }
+  const isWholeEvent = currentLevel === event?.scope_level && currentChurchId === event?.scope_church_id
+  const allowedRoles = !event || event.scope_level === 'special_group' ? null : (event.allowed_roles || null)
 
-    const idCol   = `${childLevel}_id`
-    const nameCol = `${childLevel}_name`
+  // Counted by the server, as on the dashboard, so both always show the same figures.
+  const [rollup, setRollup] = useState<ScopeRollupRow[] | null>(null)
+  const [rollupError, setRollupError] = useState('')
+  useEffect(() => { setRollup(null) }, [childLevel, currentChurchId])
+  useEffect(() => {
+    if (!event || !childLevel || !currentLevel || !currentChurchId) return
+    let cancelled = false
+    getEventScopeRollup({ eventId, childLevel, allowedRoles, scope: isWholeEvent ? null : { level: currentLevel, id: currentChurchId } })
+      .then((rows) => { if (!cancelled) { setRollup(rows); setRollupError('') } })
+      .catch((err) => { if (!cancelled) setRollupError(friendlyErrorMessage(err)) })
+    return () => { cancelled = true }
+  }, [eventId, childLevel, currentLevel, currentChurchId, isWholeEvent, (allowedRoles || []).join('|'), records]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { groups, unassignedRows, inSeveral } = useMemo(() => {
+    if (!childLevel || !rollup) return { groups: [], unassignedRows: [], inSeveral: false }
+    const notStarted = !!event?.starts_at && new Date(event.starts_at) > new Date()
+    const groups = rollup.map((r) => ({
+      id: r.church_id, name: r.church_name || t('common.unnamed'),
+      total: r.expected, attended: r.attended, absent: notStarted ? 0 : r.expected - r.attended,
+    }))
+    const known = new Set(groups.map((g) => g.id))
+    // Sub-churches with nobody expected still get a card.
+    for (const c of childChurches || []) if (!known.has(c.id)) groups.push({ id: c.id, name: c.name, total: 0, attended: 0, absent: 0 })
+
     const recordByMember = new Map(records.map((r) => [r.member_id, r]))
-
-    // Only two attendance metrics: attended (has a record) and absent.
-    // total is kept internally purely to sort the groups by size.
-    type GroupStats = {
-      id: string; name: string
-      total: number; attended: number; absent: number
-    }
-    const blank = (id: string, name: string): GroupStats => ({ id, name, total: 0, attended: 0, absent: 0 })
-
-    const map = new Map<string, GroupStats>()
-    for (const c of childChurches) map.set(c.id, blank(c.id, c.name))
-
-    // Graph child list empty/failed — seed groups from eligible member
-    // hierarchy columns so drills still appear (PWA / offline / graph blip).
-    if (map.size === 0) {
-      for (const m of sliceRows) {
-        const scopeChildIds: string[] | undefined = (m.scope_ids as any)?.[childLevel]
-        const candidates = scopeChildIds?.length
-          ? scopeChildIds
-          : (m[idCol] ? [m[idCol] as string] : [])
-        for (const id of candidates) {
-          if (!id || map.has(id)) continue
-          map.set(id, blank(id, (m[nameCol] as string) || id))
-        }
-      }
-    }
-
-    const unassigned: { member: any; record: any; status: string }[] = []
+    const unassignedRows: { member: any; record: any; status: string }[] = []
+    let placed = 0
     for (const m of sliceRows) {
-      // Resolve which child-level group this member belongs to.
-      // scope_ids holds all IDs at each level for multi-path members; the flat
-      // column only stores the primary path and may point to the wrong church.
-      // Only use IDs that correspond to a known child church (in map) to
-      // prevent spurious group entries from cross-hierarchy paths.
-      let key: string | null = null
-      const scopeChildIds: string[] | undefined = (m.scope_ids as any)?.[childLevel]
-      if (scopeChildIds?.length) {
-        key = scopeChildIds.find((id) => map.has(id)) ?? null
-      }
-      if (!key) {
-        const flatId: string | undefined = m[idCol]
-        key = flatId && map.has(flatId) ? flatId : null
-      }
-      if (!key) {
-        const rec = recordByMember.get(m.id) || null
-        const status = rec ? 'Present' : 'Absent'
-        unassigned.push({ member: m, record: rec, status })
-        continue
-      }
-      const g = map.get(key)!
-      g.total++
-      const rec = recordByMember.get(m.id)
-      const notStarted = !!event?.starts_at && new Date(event.starts_at) > new Date()
-      if (rec) g.attended++
-      else if (!notStarted) g.absent++
+      const scopeIds: string[] | undefined = (m.scope_ids as any)?.[childLevel]
+      const ids = scopeIds?.length ? scopeIds : [m[`${childLevel}_id`]]
+      if (ids.some((id) => known.has(id))) { placed++; continue }
+      const record = recordByMember.get(m.id) || null
+      unassignedRows.push({ member: m, record, status: record ? 'Present' : 'Absent' })
     }
-    const statusOrder = { Present: 0, Absent: 1 }
     return {
-      groups: [...map.values()].sort((a, b) => b.total - a.total),
-      unassignedRows: unassigned.sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3)),
+      groups: groups.sort((a, b) => b.total - a.total),
+      unassignedRows: unassignedRows.sort((a, b) => Number(!!b.record) - Number(!!a.record)),
+      inSeveral: rollup.reduce((sum, r) => sum + r.expected, 0) > placed,
     }
-  }, [sliceRows, childLevel, records, childChurches, event?.starts_at])
+  }, [sliceRows, childLevel, records, rollup, childChurches, event?.starts_at, t])
 
   const memberRows = useMemo(() => {
     if (currentLevel !== 'governorship' && childLevel !== null && childLevel !== 'bacenta') return []
@@ -219,11 +192,13 @@ export default function ScopeBreakdown({ eventId }) {
         </div>
 
         {/* ── Scope accordion list ── */}
-        {!isMemberList && childChurches === null && (
+        {!isMemberList && rollupError && !rollup && <p className='py-8 text-center text-sm text-destructive'>{rollupError}</p>}
+        {!isMemberList && !rollup && !rollupError && (
           <p className='py-8 text-center text-sm text-muted-foreground'>{t('scopeBreakdown.loadingScopes')}</p>
         )}
-        {!isMemberList && childChurches !== null && (
+        {!isMemberList && rollup && (
           <div className='flex flex-col gap-3'>
+            {inSeveral && <p className='m-0 text-xs text-muted-foreground'>{t('scopeBreakdown.inSeveral')}</p>}
             {groups.map((g) => (
               <ScopeCard
                 key={g.id}
@@ -242,7 +217,7 @@ export default function ScopeBreakdown({ eventId }) {
         )}
 
         {/* ── Unassigned members (scope-level leaders with no child scope) ── */}
-        {!isMemberList && childChurches !== null && unassignedRows.length > 0 && (
+        {!isMemberList && rollup && unassignedRows.length > 0 && (
           <>
             <p className='mt-1 text-xs font-semibold text-muted-foreground'>
               {t('scopeBreakdown.levelMembers', { level: cap(currentLevel!), count: unassignedRows.length })}

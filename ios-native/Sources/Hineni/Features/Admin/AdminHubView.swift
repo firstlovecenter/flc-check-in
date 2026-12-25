@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -108,7 +109,7 @@ struct AdminHubView: View {
             .padding(16)
         }
         .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle("Admin")
+        .navigationTitle(tr("Admin"))
         .sheet(isPresented: $showCreateEvent) {
             NavigationStack {
                 CreateEventView()

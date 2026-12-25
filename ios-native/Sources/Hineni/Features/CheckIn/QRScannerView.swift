@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && canImport(AVFoundation) && canImport(UIKit)
+import AppLanguage
 import SwiftUI
 @preconcurrency import AVFoundation
 import UIKit
@@ -21,13 +22,13 @@ struct QRScannerContainerView: View {
                     Image(systemName: "camera.fill")
                         .font(.largeTitle)
                         .foregroundStyle(HineniTheme.warning)
-                    Text("Camera Permission Needed")
+                    Text(tr("Camera Permission Needed"))
                         .font(.headline)
-                    Text("Allow camera access in Settings to scan the event QR code.")
+                    Text(tr("Allow camera access in Settings to scan the event QR code."))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                         .multilineTextAlignment(.center)
-                    Button("Open Settings") {
+                    Button(tr("Open Settings")) {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
@@ -41,7 +42,7 @@ struct QRScannerContainerView: View {
             } else {
                 VStack(spacing: 10) {
                     ProgressView().tint(HineniTheme.brandPink)
-                    Text("Requesting camera access…")
+                    Text(tr("Requesting camera access…"))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
@@ -83,7 +84,7 @@ struct QRScannerContainerView: View {
                 }
                 Spacer()
                 if isPaused {
-                    Text("Verifying QR…")
+                    Text(tr("Verifying QR…"))
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)

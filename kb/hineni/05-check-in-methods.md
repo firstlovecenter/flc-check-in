@@ -32,13 +32,15 @@ of `20261224194938_biometric_checkin`. Works in the native apps and in a browser
 - **Setting up never checks anyone in**, even on the check-in screen. Checking in is its own tap and its own scan.
 - **On the member's own phone** (`face_checkin`): the scan must match the signed-in person's saved face, then the
   normal `submit_checkin` rules apply. 10 failures lock the method for 5 minutes.
-- **On an entrance tablet** (`face_kiosk_checkin`, `/events/:eventId/entrance`): someone who manages the event signs
-  in and opens **Check people in by face**. The server looks for the face among that event's roster only, needs a
+- **Checking others in** (`face_kiosk_checkin`, `/events/:eventId/entrance`): only the person who **created** the event
+  can do this. They sign in and open **Check people in by face**. The server looks for the face among that event's roster only, needs a
   closer match, and refuses when two people are too similar. The tablet must be inside the meeting area.
 - Match limits: 0.42 on a phone, 0.55 on a tablet. Measured on public photos that are mostly not of African
   faces, so check both with a pilot of our own members.
-- The photo check (anti-spoof model and a random head turn) runs on the device. The server can't verify it, so a
-  modified app could skip it. It has not been tried against real printed photos or replayed videos.
+- **Checking in needs no head turn**: people only look at the camera. Setup still asks for turns, to save several
+  angles. Both can switch cameras.
+- The photo check (an anti-spoof model) runs on the device. Without the turn it is the only guard against a photo
+  held up to the camera. The server can't verify it, so a modified app could skip it. It has not been tried against real printed photos or replayed videos.
 - Setup trusts whoever is signed in.
 - **Only admins clear a saved face**, from the member's page (website and apps), and only for people in churches
   they administer. Leaders can't clear their own, and neither can an admin, except a denomination admin.

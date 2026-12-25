@@ -189,7 +189,7 @@ actor SupabaseClient {
     private func accessToken() async -> String {
         let anon = AppConfig.supabasePublishableKey
         guard AppConfig.useSupabaseTokenExchange,
-              let flcToken = KeychainStore.get(KeychainKeys.accessToken),
+              var flcToken = KeychainStore.get(KeychainKeys.accessToken),
               let payload = JWTDecoder.decodePayload(flcToken),
               let uid = (payload["userId"] as? String) ?? (payload["sub"] as? String),
               !uid.isEmpty
@@ -207,11 +207,33 @@ actor SupabaseClient {
             return candidate.token
         }
 
+        // A lapsed sign-in is renewed first. Without this the request goes out as nobody and
+        // the figures come back empty.
+        if JWTDecoder.isTokenExpired(flcToken) {
+            guard now * 1000.0 >= retryAfterEpochMs else { return anon }
+            guard case .ok = await AuthService.shared.refreshSessionDetailed(),
+                  let fresh = KeychainStore.get(KeychainKeys.accessToken) else {
+                noteExchangeFailure()
+                return anon
+            }
+            flcToken = fresh
+        }
         if let minted = await performTokenExchange(flcToken: flcToken, uid: uid) {
             return minted
         }
         return anon
     }
+
+    /// Row security answers an unidentified reader with an empty list, which would show
+    /// everyone as absent. Fail instead.
+    private func requireIdentity() async throws {
+        guard AppConfig.useSupabaseTokenExchange else { return }
+        if await accessToken() == AppConfig.supabasePublishableKey {
+            throw SupabaseError.rpcError(Self.identityMessage)
+        }
+    }
+
+    private static let identityMessage = "We couldn't confirm your sign-in. Check your connection and try again."
 
     /// Call after the server answers `identity_required`. Skips the failure
     /// backoff once, because someone is waiting at the door.
@@ -399,7 +421,7 @@ actor SupabaseClient {
                     ?? (errJson?["error"] as? String)
                     ?? String(data: data, encoding: .utf8)
                     ?? "Request failed"
-                throw SupabaseError.httpError(http.statusCode, msg)
+                throw SupabaseError.httpError(http.statusCode, msg == "identity_required" ? Self.identityMessage : msg)
             } catch {
                 lastError = error
                 if attempt < retries && isTransientNetworkError(error) {
@@ -1054,13 +1076,30 @@ actor SupabaseClient {
         )
     }
 
-    func getEventScopeRollup(eventId: String, childLevel: String, allowedRoles: [String]?) async throws -> [ScopeRollupRow] {
+    /// `scope` limits the rows to one church's own sub-churches. `includeUnassigned` adds a row
+    /// with an empty church_id for people with no church at this level.
+    func getEventScopeRollup(
+        eventId: String,
+        childLevel: String,
+        allowedRoles: [String]?,
+        scope: EventScopeRef? = nil,
+        includeUnassigned: Bool = false
+    ) async throws -> [ScopeRollupRow] {
         let data = try await rpc("get_event_scope_rollup", params: [
             "p_event_id": eventId,
             "p_child_level": childLevel,
             "p_allowed_roles": allowedRoles ?? NSNull(),
+            "p_scope_level": scope?.level ?? NSNull(),
+            "p_scope_church_id": scope?.id ?? NSNull(),
+            "p_include_unassigned": includeUnassigned,
         ])
         return try decoder.decode([ScopeRollupRow].self, from: data)
+    }
+
+    /// Pages by query, not by the Range header: the server ignores that header on POST calls,
+    /// so a list of 1,000 or more kept fetching its first page for ever.
+    private func pageItems(_ offset: Int, _ limit: Int) -> [URLQueryItem] {
+        [URLQueryItem(name: "offset", value: String(offset)), URLQueryItem(name: "limit", value: String(limit))]
     }
 
     func getRiskyCheckIns(eventId: String) async throws -> Set<String> {
@@ -1075,6 +1114,7 @@ actor SupabaseClient {
     }
 
     func listCheckedIn(eventId: String) async throws -> [CheckinRecordRow] {
+        try await requireIdentity()
         var all: [CheckinRecordRow] = []
         var offset = 0
         let pageSize = 1000
@@ -1084,9 +1124,8 @@ actor SupabaseClient {
                 queryItems: [
                     URLQueryItem(name: "select", value: Self.checkinRecordColumns),
                     URLQueryItem(name: "event_id", value: "eq.\(eventId)"),
-                    URLQueryItem(name: "order", value: "checked_in_at.desc"),
-                ],
-                extraHeaders: ["Range": "\(offset)-\(offset + pageSize - 1)"]
+                    URLQueryItem(name: "order", value: "checked_in_at.desc,id.asc"),
+                ] + pageItems(offset, pageSize)
             )
             let page = try decoder.decode([CheckinRecordRow].self, from: data)
             all.append(contentsOf: page)
@@ -1117,8 +1156,8 @@ actor SupabaseClient {
             let (data, _) = try await restRequest(
                 path: "rpc/get_event_scope_profiles",
                 method: "POST",
-                body: rpcBody,
-                extraHeaders: ["Range": "\(offset)-\(offset + pageSize - 1)"]
+                queryItems: pageItems(offset, pageSize),
+                body: rpcBody
             )
             let page = try decoder.decode([MemberProfileRow].self, from: data)
             all.append(contentsOf: page)
@@ -1174,8 +1213,7 @@ actor SupabaseClient {
                     URLQueryItem(name: "select", value: "member_id"),
                     URLQueryItem(name: "event_id", value: "eq.\(eventId)"),
                     URLQueryItem(name: "order", value: "member_id.asc"),
-                ],
-                extraHeaders: ["Range": "\(offset)-\(offset + pageSize - 1)"]
+                ] + pageItems(offset, pageSize)
             )
             let rows = (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
             let page = rows.compactMap { $0["member_id"] as? String }

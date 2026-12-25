@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -31,6 +32,7 @@ struct EventMembersView: View {
     @State private var riskyIds: Set<String> = []
     @State private var selectedChildScopeId: String = "__all__"
     @State private var isLoading = true
+    @State private var loadError: String?
     @State private var selectedAbsentMember: MemberProfileRow?
     @State private var selectedPresentRecord: CheckinRecordRow?
     @State private var exportedFile: ExportedCSVFile?
@@ -61,40 +63,41 @@ struct EventMembersView: View {
 
     private var childScopeOptions: [(id: String, name: String)] {
         guard let childLevel else { return [] }
-        var seen: [String: String] = [:]
+        var names: [String: String] = [:]
+        var used: Set<String> = []
         for p in scopeProfiles {
-            let cid: String?
-            let cname: String?
-            switch childLevel {
-            case .oversight: cid = p.oversight_id; cname = p.oversight_name
-            case .campus: cid = p.campus_id; cname = p.campus_name
-            case .stream: cid = p.stream_id; cname = p.stream_name
-            case .council: cid = p.council_id; cname = p.council_name
-            case .governorship: cid = p.governorship_id; cname = p.governorship_name
-            case .bacenta: cid = p.bacenta_id; cname = p.bacenta_name
-            case .denomination, .special_group: cid = nil; cname = nil
-            }
-            if let cid, !cid.isEmpty, seen[cid] == nil {
-                seen[cid] = cname ?? cid
-            }
+            if let main = Self.mainChurch(of: p, at: childLevel) { names[main.id] = names[main.id] ?? main.name }
+            used.formUnion(Self.churchIds(of: p, at: childLevel))
         }
-        return seen.map { ($0.key, $0.value) }
+        return used.compactMap { id in names[id].map { (id, $0) } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The one church shown on the profile. Someone can belong to more; see `churchIds`.
+    private static func mainChurch(of p: MemberProfileRow, at level: ScopeLevel) -> (id: String, name: String)? {
+        let pair: (id: String?, name: String?)
+        switch level {
+        case .oversight: pair = (p.oversight_id, p.oversight_name)
+        case .campus: pair = (p.campus_id, p.campus_name)
+        case .stream: pair = (p.stream_id, p.stream_name)
+        case .council: pair = (p.council_id, p.council_name)
+        case .governorship: pair = (p.governorship_id, p.governorship_name)
+        case .bacenta: pair = (p.bacenta_id, p.bacenta_name)
+        case .denomination, .special_group: pair = (nil, nil)
+        }
+        guard let id = pair.id, !id.isEmpty else { return nil }
+        return (id, pair.name ?? id)
+    }
+
+    /// Same rule as the server's breakdown, so a row and the list it opens agree.
+    private static func churchIds(of p: MemberProfileRow, at level: ScopeLevel) -> [String] {
+        if let ids = p.scope_ids?[level.rawValue], !ids.isEmpty { return ids }
+        return mainChurch(of: p, at: level).map { [$0.id] } ?? []
     }
 
     private var activeProfiles: [MemberProfileRow] {
         guard let childLevel, selectedChildScopeId != "__all__" else { return scopeProfiles }
-        return scopeProfiles.filter { p in
-            switch childLevel {
-            case .oversight: return p.oversight_id == selectedChildScopeId
-            case .campus: return p.campus_id == selectedChildScopeId
-            case .stream: return p.stream_id == selectedChildScopeId
-            case .council: return p.council_id == selectedChildScopeId
-            case .governorship: return p.governorship_id == selectedChildScopeId
-            case .bacenta: return p.bacenta_id == selectedChildScopeId
-            case .denomination, .special_group: return true
-            }
-        }
+        return scopeProfiles.filter { Self.churchIds(of: $0, at: childLevel).contains(selectedChildScopeId) }
     }
 
     private var visiblePresentRecords: [CheckinRecordRow] {
@@ -162,20 +165,20 @@ struct EventMembersView: View {
                     HStack(spacing: 8) {
                         if !childScopeOptions.isEmpty, let childLevel {
                             Menu {
-                                Button("All \(childLevel.childLabel ?? childLevel.displayName)") {
+                                Button(tr("All \(childLevel.childLabel ?? childLevel.displayName)")) {
                                     selectedChildScopeId = "__all__"
                                 }
                                 ForEach(childScopeOptions, id: \.id) { opt in
-                                    Button(opt.name) {
+                                    Button(tr(opt.name)) {
                                         selectedChildScopeId = opt.id
                                     }
                                 }
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: "line.3.horizontal.decrease.circle")
-                                    Text(selectedChildScopeId == "__all__"
+                                    Text(tr(selectedChildScopeId == "__all__"
                                          ? "All \(childLevel.childLabel ?? childLevel.displayName)"
-                                         : (childScopeOptions.first { $0.id == selectedChildScopeId }?.name ?? "Filtered"))
+                                         : (childScopeOptions.first { $0.id == selectedChildScopeId }?.name ?? "Filtered")))
                                     Image(systemName: "chevron.down")
                                         .font(.caption2)
                                 }
@@ -195,7 +198,7 @@ struct EventMembersView: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: "exclamationmark.triangle.fill")
-                                    Text("Shared Device (\(riskyIds.count))")
+                                    Text(tr("Shared Device (\(riskyIds.count))"))
                                 }
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10)
@@ -214,11 +217,15 @@ struct EventMembersView: View {
             List {
                 if isLoading && records.isEmpty && scopeProfiles.isEmpty {
                     ProgressView().tint(HineniTheme.brandPink)
+                } else if let loadError, scopeProfiles.isEmpty {
+                    BannerAlert(kind: .error, message: loadError)
+                    HineniSecondaryButton(title: "Try Again", systemImage: "arrow.clockwise") { Task { await load() } }
                 } else {
+                    if let loadError { BannerAlert(kind: .error, message: loadError) }
                     if selectedTab == .all || selectedTab == .present {
-                        Section("Present (\(filteredRecords.count))") {
+                        Section(tr("Present (\(filteredRecords.count))")) {
                             if filteredRecords.isEmpty {
-                                Text("No check-ins recorded yet.")
+                                Text(tr("No check-ins recorded yet."))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             } else {
@@ -229,7 +236,7 @@ struct EventMembersView: View {
                                         HStack(spacing: 12) {
                                             VStack(alignment: .leading, spacing: 3) {
                                                 HStack(spacing: 6) {
-                                                    Text(rec.member_name ?? rec.member_id)
+                                                    Text(tr(rec.member_name ?? rec.member_id))
                                                         .font(.subheadline.weight(.semibold))
                                                         .foregroundStyle(HineniTheme.foreground)
                                                     if riskyIds.contains(rec.member_id) {
@@ -238,14 +245,14 @@ struct EventMembersView: View {
                                                             .foregroundStyle(HineniTheme.warning)
                                                     }
                                                 }
-                                                Text([rec.member_role, rec.member_unit_name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                                Text(tr([rec.member_role, rec.member_unit_name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")))
                                                     .font(.caption)
                                                     .foregroundStyle(HineniTheme.mutedForeground)
                                             }
                                             Spacer()
                                             VStack(alignment: .trailing, spacing: 3) {
                                                 StatusPill(text: rec.method.rawValue, color: HineniTheme.present)
-                                                Text(HineniFormatting.formatShortTime(rec.checked_in_at))
+                                                Text(tr(HineniFormatting.formatShortTime(rec.checked_in_at)))
                                                     .font(.caption2)
                                                     .foregroundStyle(HineniTheme.mutedForeground)
                                             }
@@ -258,13 +265,13 @@ struct EventMembersView: View {
                     }
 
                     if selectedTab == .all || selectedTab == .absent {
-                        Section("Absent (\(filteredAbsent.count))") {
+                        Section(tr("Absent (\(filteredAbsent.count))")) {
                             if eventNotStarted {
-                                Text("Absentee list will populate once the event starts.")
+                                Text(tr("Absentee list will populate once the event starts."))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             } else if filteredAbsent.isEmpty {
-                                Text("No absent leaders matching this filter.")
+                                Text(tr("No absent leaders matching this filter."))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             } else {
@@ -277,14 +284,14 @@ struct EventMembersView: View {
                                         HStack(spacing: 12) {
                                             AvatarInitialsView(name: member.fullName, imageURL: member.picture_url, size: 36)
                                             VStack(alignment: .leading, spacing: 3) {
-                                                Text(member.fullName)
+                                                Text(tr(member.fullName))
                                                     .font(.subheadline.weight(.semibold))
                                                     .foregroundStyle(HineniTheme.foreground)
-                                                Text(member.primaryUnitName)
+                                                Text(tr(member.primaryUnitName))
                                                     .font(.caption)
                                                     .foregroundStyle(HineniTheme.mutedForeground)
                                                 if let note = absenceNotes[member.id], !note.isEmpty {
-                                                    Text("Note: \(note)")
+                                                    Text(tr("Note: \(note)"))
                                                         .font(.caption2)
                                                         .foregroundStyle(HineniTheme.warning)
                                                 }
@@ -302,7 +309,7 @@ struct EventMembersView: View {
             }
             .listStyle(.insetGrouped)
         }
-        .navigationTitle(initialScopeFilter?.name ?? "Members")
+        .navigationTitle(tr(initialScopeFilter?.name ?? "Members"))
         .toolbar {
             if caps.canManage {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -311,7 +318,7 @@ struct EventMembersView: View {
                     } label: {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .accessibilityLabel("Export CSV")
+                    .accessibilityLabel(tr("Export CSV"))
                 }
             }
         }
@@ -336,35 +343,35 @@ struct EventMembersView: View {
         .sheet(item: $selectedPresentRecord) { rec in
             NavigationStack {
                 List {
-                    Section("Member") {
-                        LabeledContent("Name", value: rec.member_name ?? rec.member_id)
+                    Section(tr("Member")) {
+                        LabeledContent(tr("Name"), value: rec.member_name ?? rec.member_id)
                         if let unit = rec.member_unit_name, !unit.isEmpty {
-                            LabeledContent("Unit", value: unit)
+                            LabeledContent(tr("Unit"), value: unit)
                         }
                         if let role = rec.member_role, !role.isEmpty {
-                            LabeledContent("Role", value: role)
+                            LabeledContent(tr("Role"), value: role)
                         }
                     }
-                    Section("Check-In Details") {
-                        LabeledContent("Method", value: rec.method.rawValue)
-                        LabeledContent("Time", value: HineniFormatting.formatShortTime(rec.checked_in_at))
-                        LabeledContent("GPS Verified", value: (rec.geo_verified ?? true) ? "Yes" : "No")
+                    Section(tr("Check-In Details")) {
+                        LabeledContent(tr("Method"), value: rec.method.rawValue)
+                        LabeledContent(tr("Time"), value: HineniFormatting.formatShortTime(rec.checked_in_at))
+                        LabeledContent(tr("GPS Verified"), value: (rec.geo_verified ?? true) ? "Yes" : "No")
                         if let reason = rec.manual_reason, !reason.isEmpty {
-                            LabeledContent("Manual Reason", value: reason)
+                            LabeledContent(tr("Manual Reason"), value: reason)
                         }
                         if let by = rec.verified_by, !by.isEmpty {
-                            LabeledContent("Verified By", value: by)
+                            LabeledContent(tr("Verified By"), value: by)
                         }
                         if riskyIds.contains(rec.member_id) {
-                            Label("Shared device detected across multiple check-ins", systemImage: "exclamationmark.triangle.fill")
+                            Label(tr("Shared device detected across multiple check-ins"), systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(HineniTheme.warning)
                         }
                     }
                 }
-                .navigationTitle("Check-In Record")
+                .navigationTitle(tr("Check-In Record"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { selectedPresentRecord = nil }
+                        Button(tr("Close")) { selectedPresentRecord = nil }
                     }
                 }
             }
@@ -375,10 +382,10 @@ struct EventMembersView: View {
                     Image(systemName: "doc.text.fill")
                         .font(.system(size: 48))
                         .foregroundStyle(HineniTheme.brandPink)
-                    Text(file.url.lastPathComponent)
+                    Text(tr(file.url.lastPathComponent))
                         .font(.headline)
                     ShareLink(item: file.url) {
-                        Label("Share or Save CSV", systemImage: "square.and.arrow.up")
+                        Label(tr("Share or Save CSV"), systemImage: "square.and.arrow.up")
                             .fontWeight(.semibold)
                             .padding()
                             .frame(maxWidth: .infinity)
@@ -388,10 +395,10 @@ struct EventMembersView: View {
                     }
                     .padding(.horizontal, 24)
                 }
-                .navigationTitle("Export Ready")
+                .navigationTitle(tr("Export Ready"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { exportedFile = nil }
+                        Button(tr("Done")) { exportedFile = nil }
                     }
                 }
             }
@@ -434,8 +441,15 @@ struct EventMembersView: View {
         async let notesTask = SupabaseClient.shared.listAbsenceNotes(eventId: event.id)
         async let riskTask = SupabaseClient.shared.getRiskyCheckIns(eventId: event.id)
 
-        records = (try? await recsTask) ?? []
-        scopeProfiles = (try? await profTask) ?? []
+        do {
+            // Set together: one without the other would show everyone as absent.
+            let (recs, profs) = try await (recsTask, profTask)
+            records = recs
+            scopeProfiles = profs
+            loadError = nil
+        } catch {
+            if !Task.isCancelled { loadError = error.userMessage }
+        }
         absenceNotes = (try? await notesTask) ?? [:]
         riskyIds = (try? await riskTask) ?? []
     }
@@ -476,10 +490,10 @@ struct AbsentActionSheet: View {
         ActionErrorHost(errorMessage) {
             Form {
                 Section {
-                    Text(member.fullName)
+                    Text(tr(member.fullName))
                         .font(.headline)
                     if !member.primaryUnitName.isEmpty {
-                        Text(member.primaryUnitName)
+                        Text(tr(member.primaryUnitName))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
@@ -488,8 +502,8 @@ struct AbsentActionSheet: View {
                 ScreenError(errorMessage, inSection: true)
 
                 if canManuallyCheckIn && event.effectiveStatus() != .ENDED {
-                    Section("Manual Check-In (On-Site Admin)") {
-                        TextField("Reason for manual check-in", text: $manualReason).submitLabel(.done)
+                    Section(tr("Manual Check-In (On-Site Admin)")) {
+                        TextField(tr("Reason for manual check-in"), text: $manualReason).submitLabel(.done)
                         HineniPrimaryButton(
                             title: "Check In Manually",
                             systemImage: "person.badge.plus",
@@ -503,8 +517,8 @@ struct AbsentActionSheet: View {
                     }
                 }
 
-                Section("Absence Note") {
-                    TextField("e.g., Travelling, unwell, excused", text: $absenceNote, axis: .vertical)
+                Section(tr("Absence Note")) {
+                    TextField(tr("e.g., Travelling, unwell, excused"), text: $absenceNote, axis: .vertical)
                         .lineLimit(2...4)
                     HineniSecondaryButton(title: "Save Absence Note", systemImage: "note.text") {
                         Task { await saveNote() }
@@ -513,10 +527,10 @@ struct AbsentActionSheet: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .navigationTitle("Manage Member")
+            .navigationTitle(tr("Manage Member"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button(tr("Close")) { dismiss() }
                 }
             }
         }

@@ -1,5 +1,6 @@
 #if canImport(UIKit) && canImport(WebKit)
 import HineniCore
+import AppLanguage
 import SwiftUI
 
 extension View {
@@ -7,19 +8,29 @@ extension View {
     func offersFaceSetup() -> some View { modifier(FaceSetupPrompt()) }
 }
 
+/// Keeps the set-up question from opening on top of a check-in, or after the face was saved elsewhere.
+@MainActor
+final class FaceSetupState: ObservableObject {
+    static let shared = FaceSetupState()
+    @Published var isCheckingIn = false
+    @Published var hasJustSaved = false
+}
+
 private struct FaceSetupPrompt: ViewModifier {
     @EnvironmentObject private var appState: AppState
+    @ObservedObject private var setup = FaceSetupState.shared
     @ObservedObject private var login = BiometricLogin.shared
     @State private var isNeeded = false
     @State private var isShown = false
 
     /// One question at a time after sign-in.
-    private var isTurn: Bool { isNeeded && login.offer == nil && !login.isLocked }
+    private var isTurn: Bool { isNeeded && login.offer == nil && !login.isLocked && !setup.isCheckingIn && !setup.hasJustSaved }
 
     func body(content: Content) -> some View {
         content
             .task(id: appState.currentUser?.userId) {
                 isNeeded = false
+                setup.hasJustSaved = false
                 guard let user = appState.currentUser, KeychainStore.get(KeychainKeys.faceSetupSkipped) != user.userId else { return }
                 // Right after sign-in the connection or session may not be ready, so a missing answer is retried.
                 for wait in [0, 2, 5, 15] {
@@ -106,8 +117,8 @@ struct FaceConsent: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("The camera scans your face and saves measurements of it, not a photo, to your church profile. They're used only to check you in to events.")
-            Text("This is optional. Once saved, only a church admin can clear it, so ask them if you want it removed. If you're under 18, ask a parent or guardian first.")
+            Text(tr("The camera scans your face and saves measurements of it, not a photo, to your church profile. They're used only to check you in to events."))
+            Text(tr("This is optional. Once saved, only a church admin can clear it, so ask them if you want it removed. If you're under 18, ask a parent or guardian first."))
             HineniPrimaryButton(title: "I Agree, Scan My Face", systemImage: "person.crop.square", action: onAgree)
         }
         .font(.subheadline)
@@ -129,6 +140,7 @@ struct FaceEnrolment: View {
                     ?? "Your face could not be saved. Check your connection and try again.")
             }
             Haptics.success()
+            FaceSetupState.shared.hasJustSaved = true
             onDone()
             return nil
         }
@@ -143,7 +155,7 @@ private struct FaceSheet<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Text(title)
+                Text(tr(title))
                     .font(.title3.weight(.bold))
                     .foregroundStyle(HineniTheme.foreground)
                     .padding(.top, 12)

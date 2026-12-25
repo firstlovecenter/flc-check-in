@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 #if canImport(UIKit)
@@ -10,6 +11,9 @@ struct CheckInView: View {
     @EnvironmentObject private var locationService: LocationService
 
     let initialEvent: CheckinEventRow
+    /// Set when a dashboard is already behind this screen, or the caller moves to one itself. A second
+    /// dashboard opened from here could open check-in again, a loop of screens that froze the app.
+    var onOpenDashboard: (() -> Void)? = nil
     var onCheckedIn: (() -> Void)? = nil
 
     @State private var event: CheckinEventRow
@@ -24,11 +28,11 @@ struct CheckInView: View {
     @State private var errorMessage: String?
     @State private var hardErrorMessage: String?
     @State private var didCheckInRecord: CheckinRecordRow?
-    @State private var showDashboard = false
     @State private var hasVerifiedFence = false
 
-    init(event: CheckinEventRow, onCheckedIn: (() -> Void)? = nil) {
+    init(event: CheckinEventRow, onOpenDashboard: (() -> Void)? = nil, onCheckedIn: (() -> Void)? = nil) {
         self.initialEvent = event
+        self.onOpenDashboard = onOpenDashboard
         self.onCheckedIn = onCheckedIn
         self._event = State(initialValue: event)
     }
@@ -53,10 +57,10 @@ struct CheckInView: View {
                                 Image(systemName: "exclamationmark.octagon.fill")
                                     .font(.system(size: 40))
                                     .foregroundStyle(HineniTheme.absent)
-                                Text("Cannot Check In on This Device")
+                                Text(tr("Cannot Check In on This Device"))
                                     .font(.headline)
                                     .foregroundStyle(HineniTheme.foreground)
-                                Text(hardErrorMessage)
+                                Text(tr(hardErrorMessage))
                                     .font(.subheadline)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                                     .multilineTextAlignment(.center)
@@ -69,7 +73,7 @@ struct CheckInView: View {
                         HineniCard {
                             HStack(spacing: 12) {
                                 ProgressView().tint(HineniTheme.brandPink)
-                                Text("Preparing check-in…")
+                                Text(tr("Preparing check-in…"))
                                     .font(.subheadline)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             }
@@ -81,10 +85,10 @@ struct CheckInView: View {
                                 ProgressView()
                                     .scaleEffect(1.2)
                                     .tint(HineniTheme.brandPink)
-                                Text("Confirming Check-In…")
+                                Text(tr("Confirming Check-In…"))
                                     .font(.title3.weight(.bold))
                                     .foregroundStyle(HineniTheme.foreground)
-                                Text("Recording your attendance for \(event.name)")
+                                Text(tr("Recording your attendance for \(event.name)"))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                                     .multilineTextAlignment(.center)
@@ -95,10 +99,9 @@ struct CheckInView: View {
                         CheckInSuccessView(
                             event: event,
                             record: record,
-                            canViewDashboard: canViewDashboard
-                        ) {
-                            showDashboard = true
-                        }
+                            canViewDashboard: canViewDashboard,
+                            onOpenDashboard: onOpenDashboard
+                        )
                     } else if let loadError {
                         HineniCard(padding: 22) {
                             VStack(spacing: 14) {
@@ -132,7 +135,7 @@ struct CheckInView: View {
             }
             .background(HineniTheme.background.ignoresSafeArea())
             .keyboardDoneButton()
-            .navigationTitle(event.name)
+            .navigationTitle(tr(event.name))
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 locationService.startUpdating()
@@ -146,9 +149,8 @@ struct CheckInView: View {
                     hasVerifiedFence = true
                 }
             }
-            .navigationDestination(isPresented: $showDashboard) {
-                EventDashboardView(eventId: event.id, initialEvent: event)
-            }
+            .onAppear { FaceSetupState.shared.isCheckingIn = true }
+            .onDisappear { FaceSetupState.shared.isCheckingIn = false }
         }
     }
 
@@ -168,7 +170,7 @@ struct CheckInView: View {
 
                 if selectedMethod == .QR {
                     VStack(spacing: 12) {
-                        Text("Point your camera at the rotating QR code displayed at the venue.")
+                        Text(tr("Point your camera at the rotating QR code displayed at the venue."))
                             .font(.subheadline)
                             .foregroundStyle(HineniTheme.mutedForeground)
                             .multilineTextAlignment(.center)
@@ -407,24 +409,24 @@ struct RotatingPinDisplayCard: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(spacing: 6) {
-                Text("VENUE ROTATING PIN")
+                Text(tr("VENUE ROTATING PIN"))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)
                 if let pin = codes?.rotatingPin(at: context.date) {
-                    Text(pin)
+                    Text(tr(pin))
                         .font(.system(size: 36, weight: .bold, design: .monospaced))
                         .kerning(5)
                         .foregroundStyle(HineniTheme.foreground)
                 } else if codes?.ok == false {
-                    Text("Read the PIN from the venue screen.")
+                    Text(tr("Read the PIN from the venue screen."))
                         .font(.subheadline)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 } else {
                     ProgressView().tint(HineniTheme.brandPink)
                         .padding(.vertical, 8)
                 }
-                Text("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s")
+                Text(tr("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s"))
                     .font(.caption2)
                     .monospacedDigit()
                     .foregroundStyle(HineniTheme.mutedForeground)
@@ -471,19 +473,19 @@ struct GeofenceGuardCard: View {
                         .font(.title3)
                         .foregroundStyle(inside ? HineniTheme.present : HineniTheme.warning)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(inside ? "Inside Venue Geofence" : "Confirming Venue Location")
+                        Text(tr(inside ? "Inside Venue Geofence" : "Confirming Venue Location"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HineniTheme.foreground)
                         if let distance {
-                            Text(inside ? "GPS verified (\(Int(distance))m from venue center)" : "\(HineniFormatting.formatDistance(distance)) — move inside the venue boundary")
+                            Text(tr(inside ? "GPS verified (\(Int(distance))m from venue center)" : "\(HineniFormatting.formatDistance(distance)) — move inside the venue boundary"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         } else if locationService.isAcquiring {
-                            Text("Acquiring GPS signal…")
+                            Text(tr("Acquiring GPS signal…"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         } else {
-                            Text("Waiting for GPS coordinates")
+                            Text(tr("Waiting for GPS coordinates"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
@@ -500,7 +502,7 @@ struct GeofenceGuardCard: View {
 
                 if locationService.authState == .denied {
                     #if canImport(UIKit)
-                    Button("Open iOS Location Settings") {
+                    Button(tr("Open iOS Location Settings")) {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
                         }
@@ -521,7 +523,7 @@ struct PinEntryView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Enter the 6-digit rotating PIN shown above or on the venue display.")
+            Text(tr("Enter the 6-digit rotating PIN shown above or on the venue display."))
                 .font(.subheadline)
                 .foregroundStyle(HineniTheme.mutedForeground)
                 .multilineTextAlignment(.center)
@@ -553,7 +555,7 @@ struct CheckInSuccessView: View {
     let event: CheckinEventRow
     let record: CheckinRecordRow
     let canViewDashboard: Bool
-    let onOpenDashboard: () -> Void
+    let onOpenDashboard: (() -> Void)?
 
     var body: some View {
         HineniCard(padding: 24) {
@@ -567,11 +569,11 @@ struct CheckInSuccessView: View {
                         .foregroundStyle(HineniTheme.present)
                 }
 
-                Text("Checked In")
+                Text(tr("Checked In"))
                     .font(.title2.weight(.bold))
                     .foregroundStyle(HineniTheme.foreground)
 
-                Text("Your attendance for \(event.name) has been recorded as Present.")
+                Text(tr("Your attendance for \(event.name) has been recorded as Present."))
                     .font(.subheadline)
                     .foregroundStyle(HineniTheme.mutedForeground)
                     .multilineTextAlignment(.center)
@@ -582,11 +584,19 @@ struct CheckInSuccessView: View {
                 }
 
                 if canViewDashboard {
-                    HineniSecondaryButton(
-                        title: "View Event Dashboard",
-                        systemImage: "chart.bar.fill",
-                        action: onOpenDashboard
-                    )
+                    Group {
+                        if let onOpenDashboard {
+                            HineniSecondaryButton(title: "View Event Dashboard", systemImage: "chart.bar.fill", action: onOpenDashboard)
+                        } else {
+                            NavigationLink {
+                                EventDashboardView(eventId: event.id, initialEvent: event)
+                            } label: {
+                                HineniSecondaryButton(title: "View Event Dashboard", systemImage: "chart.bar.fill") {}
+                                    .allowsHitTesting(false)
+                            }
+                            .buttonStyle(MagneticButtonStyle())
+                        }
+                    }
                     .padding(.top, 6)
                 }
             }

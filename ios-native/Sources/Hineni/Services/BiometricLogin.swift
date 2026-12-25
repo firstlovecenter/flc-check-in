@@ -1,4 +1,5 @@
 #if canImport(LocalAuthentication) && canImport(UIKit)
+import AppLanguage
 import Foundation
 import LocalAuthentication
 import Security
@@ -195,7 +196,7 @@ public final class BiometricLogin: ObservableObject {
             return (nil, outcome(forCode: problem?.code))
         }
         let failure: Int? = await withCheckedContinuation { continuation in
-            context.evaluateAccessControl(access, operation: operation, localizedReason: reason) { @Sendable success, error in
+            context.evaluateAccessControl(access, operation: operation, localizedReason: tr(reason)) { @Sendable success, error in
                 continuation.resume(returning: success ? nil : (error as NSError?)?.code ?? LAError.authenticationFailed.rawValue)
             }
         }

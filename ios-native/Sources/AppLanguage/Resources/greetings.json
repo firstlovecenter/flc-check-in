@@ -1,0 +1,1772 @@
+{
+ "en": {
+  "guest": "there",
+  "synago": {
+   "lateNight": [
+    "{name}, at this hour? Paul-and-Silas mode unlocked.",
+    "Watchman {name}, what of the night? Apparently, more admin.",
+    "{name}, even the disciples slept. Just gently saying.",
+    "The spirit is willing, {name} — please let the flesh sleep soon.",
+    "Burning oil at {name} o'clock. Heaven sees you.",
+    "He neither slumbers nor sleeps, {name}. You, however, should.",
+    "Midnight oil hits different.",
+    "Be sober, be vigilant — and please, be horizontal soon.",
+    "Lift up your hands in the sanctuary by night. Or in the dashboard."
+   ],
+   "earlyMorning": [
+    "Rise and shine, {name} — mercies are new this morning.",
+    "Early bird {name}. The worm respectfully bows.",
+    "He waketh morning by morning, {name}. You're keeping up.",
+    "{name}, up before sunrise — big \"I sought thee early\" energy.",
+    "Pre-dawn admin, {name}. The watchman approves.",
+    "Good morning, {name}. Joy comes in the morning — and so do you.",
+    "Eyes open, {name}. Heart awake. Let's go.",
+    "The morning stars sang together. You're the encore.",
+    "New day, fresh anointing.",
+    "Before the dew lifts — that kind of devotion."
+   ],
+   "morning": [
+    "Good morning, {name}. Mercies: fresh out the box.",
+    "Coffee in one hand, calling in the other — let's go, {name}.",
+    "Morning, {name}. This is the day the Lord has made.",
+    "{name}, the harvest is plentiful — and so is the to-do list.",
+    "{name}, the joy of the Lord is your strength.",
+    "Daylight servant hours, {name}. Let's move.",
+    "Welcome, {name}. Start small, finish faithful.",
+    "Strong coffee, stronger calling.",
+    "Every good gift cometh down — including today.",
+    "Sunrise: done. To-do list: pending."
+   ],
+   "midday": [
+    "Midday check-in, {name}. Did you eat?",
+    "The sun is high, {name}. The standards are higher.",
+    "{name}, halfway through the day. Stand firm.",
+    "Lunch break or admin break, {name}? Yes.",
+    "Welcome back, {name}. The day is still yours.",
+    "Be still, {name} — but only after the form is submitted.",
+    "High noon, holy hustle.",
+    "The light is at its brightest. So is the assignment.",
+    "Even Elijah ate before he ran."
+   ],
+   "afternoon": [
+    "Good afternoon, {name}. Finishing strong beats starting strong.",
+    "{name}, run with patience the race set before you — even the admin part.",
+    "{name}, faithful in little, faithful in much.",
+    "Productivity window open, {name}. Naps are also biblical.",
+    "Afternoon, {name}. Press on.",
+    "The day is not over, {name}. Neither is the calling.",
+    "Still standing. Still serving.",
+    "The afternoon shift is undefeated.",
+    "Slow and steady wins the kingdom race."
+   ],
+   "evening": [
+    "Good evening, {name}. Day well used?",
+    "Evening admin, {name}. Pastor mode: still on.",
+    "{name}, the day is far spent — the work was good.",
+    "Sun setting, {name}. Dashboard still glowing.",
+    "Welcome back, {name}. One last push.",
+    "He gives His beloved sleep, {name} — right after you bank that service.",
+    "Sunset admin. Holy, but slightly tired.",
+    "Cool of the day — God walks. So do you.",
+    "Evening sacrifices are still acceptable."
+   ],
+   "night": [
+    "Late shift, {name}? The Lord watches over you.",
+    "He neither slumbers nor sleeps, {name}. You, on the other hand…",
+    "{name}, faithful with the late-night details. Respect.",
+    "Burning the midnight oil, {name} — anointed, but please rest soon.",
+    "Evening, {name}. Rest is also worship.",
+    "Quiet hours, {name}. Steady hands. Holy work.",
+    "One more record, one more rest.",
+    "Even the temple closed eventually.",
+    "Twilight servant hours — clocking in quietly."
+   ]
+  },
+  "hineni": {
+   "morning": [
+    [
+     "Good morning, {name}.",
+     "The registers are open."
+    ],
+    [
+     "Rise and lead, {name}.",
+     "Leaders are gathering."
+    ],
+    [
+     "Daybreak, {name}.",
+     "Steady hands. Holy work."
+    ],
+    [
+     "Early start, {name}.",
+     "The faithful show up first."
+    ],
+    [
+     "Morning, {name}.",
+     "Another day of faithful service."
+    ],
+    [
+     "Up and counting, {name}.",
+     "Leaders are assembling."
+    ]
+   ],
+   "midday": [
+    [
+     "Good afternoon, {name}.",
+     "Keep the count going."
+    ],
+    [
+     "Midday, {name}.",
+     "The session is live."
+    ],
+    [
+     "Still going, {name}.",
+     "Leaders are still showing up."
+    ],
+    [
+     "Pressing on, {name}.",
+     "Every leader counted matters."
+    ],
+    [
+     "Halfway there, {name}.",
+     "Faithful in the afternoon too."
+    ],
+    [
+     "Afternoon, {name}.",
+     "The registers are open."
+    ]
+   ],
+   "evening": [
+    [
+     "Good evening, {name}.",
+     "Leaders are gathering."
+    ],
+    [
+     "Evening service, {name}.",
+     "Mark them present."
+    ],
+    [
+     "The evening watch, {name}.",
+     "Faithful to the end."
+    ],
+    [
+     "Twilight roll call, {name}.",
+     "Every leader accounted for."
+    ],
+    [
+     "Evening, {name}.",
+     "The day's work continues."
+    ],
+    [
+     "Last count, {name}.",
+     "Make it a good one."
+    ]
+   ],
+   "night": [
+    [
+     "Quiet hours, {name}.",
+     "Steady hands. Holy work."
+    ],
+    [
+     "Late session, {name}.",
+     "The dedicated ones are here."
+    ],
+    [
+     "Night watch, {name}.",
+     "Still counting. Still faithful."
+    ],
+    [
+     "Burning bright, {name}.",
+     "Late night faithfulness."
+    ],
+    [
+     "Stars are out, {name}.",
+     "So are your leaders."
+    ],
+    [
+     "The last hour, {name}.",
+     "Mark them present."
+    ]
+   ],
+   "admin": [
+    [
+     "Good to see you, {name}.",
+     "The registers are yours."
+    ],
+    [
+     "Steady oversight, {name}.",
+     "Every leader has a name."
+    ],
+    [
+     "Track well, {name}.",
+     "Lead well."
+    ],
+    [
+     "The numbers matter, {name}.",
+     "Keep them true."
+    ],
+    [
+     "Your leaders need you, {name}.",
+     "Every check-in counts."
+    ],
+    [
+     "Faithful records, {name}.",
+     "Good decisions tomorrow."
+    ],
+    [
+     "Precision, {name}.",
+     "In attendance. In ministry."
+    ],
+    [
+     "Behind every check-in, {name}.",
+     "A leader you're investing in."
+    ],
+    [
+     "Strong team, {name}.",
+     "You track who shows up."
+    ],
+    [
+     "Accountability, {name}.",
+     "Starts with who shows up."
+    ],
+    [
+     "The register, {name}.",
+     "Is your first report card."
+    ],
+    [
+     "Excellence, {name}.",
+     "In check-in and leadership."
+    ],
+    [
+     "Your oversight, {name}.",
+     "Makes all the difference."
+    ],
+    [
+     "A well-run event, {name}.",
+     "Starts with you."
+    ],
+    [
+     "Every absent leader, {name}.",
+     "Has a name. Know it."
+    ],
+    [
+     "Good records, {name}.",
+     "Better decisions tomorrow."
+    ],
+    [
+     "Faithfulness, {name}.",
+     "Is measurable. You're measuring it."
+    ],
+    [
+     "The health of the team, {name}.",
+     "Shows in attendance."
+    ],
+    [
+     "Holding the line, {name}.",
+     "One check-in at a time."
+    ],
+    [
+     "All eyes on the register, {name}.",
+     "Make it count."
+    ]
+   ],
+   "leader": [
+    [
+     "Present and counted, {name}.",
+     "Your faithfulness is noted."
+    ],
+    [
+     "You showed up, {name}.",
+     "That's already leadership."
+    ],
+    [
+     "On time, {name}.",
+     "Is a form of leadership."
+    ],
+    [
+     "Here you are, {name}.",
+     "Counted. Present. Valued."
+    ],
+    [
+     "Good to see you, {name}.",
+     "Your presence speaks first."
+    ],
+    [
+     "Consistent, {name}.",
+     "Its own kind of excellence."
+    ],
+    [
+     "Show up, {name}.",
+     "Lead up."
+    ],
+    [
+     "Faithful, {name}.",
+     "In the small things — like showing up."
+    ],
+    [
+     "In the room, {name}.",
+     "Where it matters most."
+    ],
+    [
+     "Here, {name}.",
+     "Present and ready to serve."
+    ],
+    [
+     "Leadership, {name}.",
+     "Begins the moment you arrive."
+    ],
+    [
+     "A present leader, {name}.",
+     "Is an engaged leader."
+    ],
+    [
+     "Every check-in, {name}.",
+     "Is a small act of commitment."
+    ],
+    [
+     "Your attendance, {name}.",
+     "Speaks before you do."
+    ],
+    [
+     "Being here, {name}.",
+     "Matters more than you know."
+    ],
+    [
+     "The best leaders, {name}.",
+     "Are always in the room."
+    ],
+    [
+     "Counted, {name}.",
+     "Present. Valued."
+    ],
+    [
+     "You're here, {name}.",
+     "That's already something."
+    ],
+    [
+     "Present, {name}.",
+     "And accounted for."
+    ],
+    [
+     "Still showing up, {name}.",
+     "That's the whole game."
+    ]
+   ]
+  }
+ },
+ "es": {
+  "guest": "amigo",
+  "synago": {
+   "lateNight": [
+    "{name}, ¿a esta hora? Modo Pablo-y-Silas activado.",
+    "Centinela {name}, ¿qué hay de la noche? Al parecer, más trabajo administrativo.",
+    "{name}, hasta los discípulos dormían. Solo lo digo, con cariño.",
+    "El espíritu está dispuesto, {name} — pero deja que la carne descanse pronto.",
+    "Aceite ardiendo a las {name} en punto. El cielo te ve.",
+    "Él no dormita ni duerme, {name}. Tú, en cambio, deberías.",
+    "El aceite de medianoche pega distinto.",
+    "Sé sobrio, sé vigilante — y por favor, acuéstate pronto.",
+    "Alza tus manos en el santuario, de noche. O en el panel de control."
+   ],
+   "earlyMorning": [
+    "Levántate y resplandece, {name} — las misericordias son nuevas esta mañana.",
+    "{name}, el madrugador. El gusano se inclina con respeto.",
+    "Él despierta mañana tras mañana, {name}. Tú sigues el ritmo.",
+    "{name}, despierto antes del amanecer — gran energía de «te busco temprano».",
+    "Trabajo administrativo antes del alba, {name}. El centinela lo aprueba.",
+    "Buenos días, {name}. La alegría viene por la mañana — y tú también.",
+    "Ojos abiertos, {name}. Corazón despierto. Vamos.",
+    "Las estrellas de la mañana cantaban juntas. Tú eres el bis.",
+    "Nuevo día, unción fresca.",
+    "Antes de que se levante el rocío — ese tipo de devoción."
+   ],
+   "morning": [
+    "Buenos días, {name}. Misericordias recién salidas del horno.",
+    "Café en una mano, llamado en la otra — vamos, {name}.",
+    "Buenos días, {name}. Este es el día que hizo el Señor.",
+    "{name}, la mies es mucha — y la lista de tareas también.",
+    "{name}, el gozo del Señor es tu fortaleza.",
+    "Horas de servicio a plena luz, {name}. En marcha.",
+    "Bienvenido, {name}. Empieza pequeño, termina fiel.",
+    "Café fuerte, llamado más fuerte aún.",
+    "Todo don perfecto desciende de lo alto — incluyendo hoy.",
+    "Amanecer: hecho. Lista de tareas: pendiente."
+   ],
+   "midday": [
+    "Chequeo del mediodía, {name}. ¿Ya comiste?",
+    "El sol está alto, {name}. Los estándares, más aún.",
+    "{name}, a mitad del día. Mantente firme.",
+    "¿Pausa para comer o pausa administrativa, {name}? Las dos.",
+    "Bienvenido de nuevo, {name}. El día todavía es tuyo.",
+    "Está quieto, {name} — pero solo después de enviar el formulario.",
+    "Mediodía en punto, santo ajetreo.",
+    "La luz está en su punto más brillante. La misión también.",
+    "Hasta Elías comió antes de correr."
+   ],
+   "afternoon": [
+    "Buenas tardes, {name}. Terminar fuerte vale más que empezar fuerte.",
+    "{name}, corre con paciencia la carrera que tienes por delante — hasta la parte administrativa.",
+    "{name}, fiel en lo poco, fiel en lo mucho.",
+    "Ventana de productividad abierta, {name}. La siesta también es bíblica.",
+    "Buenas tardes, {name}. Sigue adelante.",
+    "El día no ha terminado, {name}. Tampoco el llamado.",
+    "Sigues en pie. Sigues sirviendo.",
+    "El turno de la tarde es invicto.",
+    "Lento pero seguro gana la carrera del reino."
+   ],
+   "evening": [
+    "Buenas noches, {name}. ¿Día bien aprovechado?",
+    "Trabajo administrativo nocturno, {name}. Modo pastor: sigue activo.",
+    "{name}, el día está muy avanzado — el trabajo fue bueno.",
+    "Atardecer, {name}. El panel de control todavía brilla.",
+    "Bienvenido de nuevo, {name}. Un último empujón.",
+    "Él da a su amado el sueño, {name} — justo después de que deposites ese culto.",
+    "Trabajo administrativo al atardecer. Santo, aunque un poco cansado.",
+    "El fresco del día — Dios camina. Tú también.",
+    "Los sacrificios de la tarde aún son aceptables."
+   ],
+   "night": [
+    "¿Turno nocturno, {name}? El Señor vela por ti.",
+    "Él no dormita ni duerme, {name}. Tú, en cambio…",
+    "{name}, fiel hasta en los detalles de última hora. Respeto.",
+    "Quemando el aceite de medianoche, {name} — ungido, pero descansa pronto, por favor.",
+    "Buenas noches, {name}. Descansar también es adoración.",
+    "Horas tranquilas, {name}. Manos firmes. Trabajo santo.",
+    "Un registro más, un descanso más.",
+    "Hasta el templo cerró eventualmente.",
+    "Horas de servicio del atardecer — fichando en silencio."
+   ]
+  },
+  "hineni": {
+   "morning": [
+    [
+     "Buenos días, {name}.",
+     "Los registros están abiertos."
+    ],
+    [
+     "Levántate y lidera, {name}.",
+     "Los líderes se reúnen."
+    ],
+    [
+     "Amanecer, {name}.",
+     "Manos firmes. Trabajo santo."
+    ],
+    [
+     "Madrugada, {name}.",
+     "Los fieles llegan primero."
+    ],
+    [
+     "Mañana, {name}.",
+     "Otro día de servicio fiel."
+    ],
+    [
+     "Arriba y contando, {name}.",
+     "Los líderes se reúnen."
+    ]
+   ],
+   "midday": [
+    [
+     "Buenas tardes, {name}.",
+     "Sigue el conteo."
+    ],
+    [
+     "Mediodía, {name}.",
+     "La sesión está en vivo."
+    ],
+    [
+     "Seguimos, {name}.",
+     "Los líderes siguen llegando."
+    ],
+    [
+     "Adelante, {name}.",
+     "Cada líder contado importa."
+    ],
+    [
+     "A mitad de camino, {name}.",
+     "Fiel también por la tarde."
+    ],
+    [
+     "Tarde, {name}.",
+     "Los registros siguen abiertos."
+    ]
+   ],
+   "evening": [
+    [
+     "Buenas noches, {name}.",
+     "Los líderes se reúnen."
+    ],
+    [
+     "Servicio vespertino, {name}.",
+     "Márcalos presentes."
+    ],
+    [
+     "La vigilia de la tarde, {name}.",
+     "Fiel hasta el final."
+    ],
+    [
+     "Lista al anochecer, {name}.",
+     "Cada líder contabilizado."
+    ],
+    [
+     "Tarde-noche, {name}.",
+     "El trabajo del día continúa."
+    ],
+    [
+     "Último conteo, {name}.",
+     "Haz que valga la pena."
+    ]
+   ],
+   "night": [
+    [
+     "Horas tranquilas, {name}.",
+     "Manos firmes. Trabajo santo."
+    ],
+    [
+     "Sesión tardía, {name}.",
+     "Los dedicados están aquí."
+    ],
+    [
+     "Vigilia nocturna, {name}.",
+     "Seguimos contando. Seguimos fieles."
+    ],
+    [
+     "Aún despierto, {name}.",
+     "Fidelidad de madrugada."
+    ],
+    [
+     "Las estrellas salen, {name}.",
+     "Tus líderes también."
+    ],
+    [
+     "La última hora, {name}.",
+     "Márcalos presentes."
+    ]
+   ],
+   "admin": [
+    [
+     "Qué bueno verte, {name}.",
+     "Los registros son tuyos."
+    ],
+    [
+     "Supervisión firme, {name}.",
+     "Cada líder tiene un nombre."
+    ],
+    [
+     "Registra bien, {name}.",
+     "Lidera bien."
+    ],
+    [
+     "Los números importan, {name}.",
+     "Mantenlos exactos."
+    ],
+    [
+     "Tus líderes te necesitan, {name}.",
+     "Cada check-in cuenta."
+    ],
+    [
+     "Registros fieles, {name}.",
+     "Mejores decisiones mañana."
+    ],
+    [
+     "Precisión, {name}.",
+     "En asistencia. En ministerio."
+    ],
+    [
+     "Detrás de cada check-in, {name}.",
+     "Un líder en quien inviertes."
+    ],
+    [
+     "Equipo fuerte, {name}.",
+     "Rastreas quién se presenta."
+    ],
+    [
+     "Responsabilidad, {name}.",
+     "Empieza por quién se presenta."
+    ],
+    [
+     "El registro, {name}.",
+     "Tu primera boleta de notas."
+    ],
+    [
+     "Excelencia, {name}.",
+     "En check-in y liderazgo."
+    ],
+    [
+     "Tu supervisión, {name}.",
+     "Marca toda la diferencia."
+    ],
+    [
+     "Un evento bien organizado, {name}.",
+     "Empieza contigo."
+    ],
+    [
+     "Cada líder ausente, {name}.",
+     "Tiene un nombre. Conócelo."
+    ],
+    [
+     "Buenos registros, {name}.",
+     "Mejores decisiones mañana."
+    ],
+    [
+     "Fidelidad, {name}.",
+     "Es medible. Tú la mides."
+    ],
+    [
+     "La salud del equipo, {name}.",
+     "Se ve en la asistencia."
+    ],
+    [
+     "Sosteniendo la línea, {name}.",
+     "Un check-in a la vez."
+    ],
+    [
+     "Todos miran el registro, {name}.",
+     "Haz que cuente."
+    ]
+   ],
+   "leader": [
+    [
+     "Presente y contado, {name}.",
+     "Tu fidelidad queda registrada."
+    ],
+    [
+     "Te presentaste, {name}.",
+     "Eso ya es liderazgo."
+    ],
+    [
+     "A tiempo, {name}.",
+     "Es una forma de liderar."
+    ],
+    [
+     "Aquí estás, {name}.",
+     "Contado. Presente. Valorado."
+    ],
+    [
+     "Qué bueno verte, {name}.",
+     "Tu presencia habla primero."
+    ],
+    [
+     "Constante, {name}.",
+     "Su propia forma de excelencia."
+    ],
+    [
+     "Preséntate, {name}.",
+     "Lidera con fuerza."
+    ],
+    [
+     "Fiel, {name}.",
+     "En lo pequeño — como presentarse."
+    ],
+    [
+     "En la sala, {name}.",
+     "Donde más importa."
+    ],
+    [
+     "Aquí, {name}.",
+     "Presente y listo para servir."
+    ],
+    [
+     "Liderazgo, {name}.",
+     "Empieza al llegar."
+    ],
+    [
+     "Un líder presente, {name}.",
+     "Es un líder comprometido."
+    ],
+    [
+     "Cada check-in, {name}.",
+     "Es un pequeño acto de compromiso."
+    ],
+    [
+     "Tu asistencia, {name}.",
+     "Habla antes que tú."
+    ],
+    [
+     "Estar aquí, {name}.",
+     "Importa más de lo que crees."
+    ],
+    [
+     "Los mejores líderes, {name}.",
+     "Siempre están en la sala."
+    ],
+    [
+     "Contado, {name}.",
+     "Presente. Valorado."
+    ],
+    [
+     "Estás aquí, {name}.",
+     "Eso ya es algo."
+    ],
+    [
+     "Presente, {name}.",
+     "Y contabilizado."
+    ],
+    [
+     "Sigues presentándote, {name}.",
+     "Eso es todo el juego."
+    ]
+   ]
+  }
+ },
+ "fr": {
+  "guest": "l'ami",
+  "synago": {
+   "lateNight": [
+    "{name}, à cette heure-ci ? Mode Paul-et-Silas activé.",
+    "Sentinelle {name}, où en est la nuit ? Apparemment, encore de l'administratif.",
+    "{name}, même les disciples dormaient. Je dis ça, je dis rien.",
+    "L'esprit est prompt, {name} — mais laisse la chair se reposer bientôt.",
+    "Il est {name} heure(s) et l'huile brûle encore. Le ciel te voit.",
+    "Il ne sommeille ni ne dort, {name}. Toi, en revanche, tu devrais.",
+    "L'huile de minuit, ce n'est pas pareil.",
+    "Sois sobre, sois vigilant — et s'il te plaît, sois bientôt allongé.",
+    "Élève tes mains dans le sanctuaire, la nuit. Ou dans le tableau de bord."
+   ],
+   "earlyMorning": [
+    "Debout, {name} — les grâces sont nouvelles ce matin.",
+    "{name} le lève-tôt. Le ver de terre s'incline respectueusement.",
+    "Il se réveille matin après matin, {name}. Tu suis le rythme.",
+    "{name}, debout avant le lever du soleil — grande énergie « je te cherche dès l'aube ».",
+    "Administratif avant l'aube, {name}. La sentinelle approuve.",
+    "Bonjour, {name}. La joie vient au matin — et toi aussi.",
+    "Yeux ouverts, {name}. Cœur éveillé. Allons-y.",
+    "Les étoiles du matin chantaient ensemble. Tu es le rappel.",
+    "Nouveau jour, onction fraîche.",
+    "Avant que la rosée ne se lève — ce genre de dévotion."
+   ],
+   "morning": [
+    "Bonjour, {name}. Grâces toutes fraîches.",
+    "Café dans une main, appel dans l'autre — allons-y, {name}.",
+    "Bonjour, {name}. C'est ici le jour que l'Éternel a fait.",
+    "{name}, la moisson est abondante — et la liste des tâches aussi.",
+    "{name}, la joie de l'Éternel est ta force.",
+    "Heures de service en plein jour, {name}. On avance.",
+    "Bienvenue, {name}. Commence petit, termine fidèle.",
+    "Café corsé, vocation plus corsée encore.",
+    "Tout don parfait descend d'en haut — y compris aujourd'hui.",
+    "Lever du soleil : fait. Liste des tâches : en attente."
+   ],
+   "midday": [
+    "Petit point de midi, {name}. Tu as mangé ?",
+    "Le soleil est haut, {name}. Les exigences le sont encore plus.",
+    "{name}, à mi-journée. Tiens ferme.",
+    "Pause déjeuner ou pause administratif, {name} ? Les deux.",
+    "Bon retour, {name}. La journée t'appartient encore.",
+    "Sois tranquille, {name} — mais seulement après avoir soumis le formulaire.",
+    "Plein midi, sainte agitation.",
+    "La lumière est à son comble. La mission aussi.",
+    "Même Élie a mangé avant de courir."
+   ],
+   "afternoon": [
+    "Bon après-midi, {name}. Bien finir vaut mieux que bien commencer.",
+    "{name}, cours avec patience la course qui t'est proposée — même la partie administrative.",
+    "{name}, fidèle dans les petites choses, fidèle dans les grandes.",
+    "Fenêtre de productivité ouverte, {name}. La sieste aussi est biblique.",
+    "Après-midi, {name}. Continue.",
+    "Le jour n'est pas fini, {name}. La vocation non plus.",
+    "Toujours debout. Toujours au service.",
+    "L'équipe de l'après-midi est invaincue.",
+    "Lent et régulier gagne la course du royaume."
+   ],
+   "evening": [
+    "Bonsoir, {name}. Journée bien employée ?",
+    "Administratif du soir, {name}. Mode pasteur : toujours activé.",
+    "{name}, le jour est bien avancé — le travail était bon.",
+    "Soleil couchant, {name}. Le tableau de bord brille encore.",
+    "Bon retour, {name}. Un dernier effort.",
+    "Il donne du repos à ceux qu'il aime, {name} — juste après que tu aies déposé ce culte.",
+    "Administratif du coucher du soleil. Saint, mais un peu fatigué.",
+    "La fraîcheur du jour — Dieu marche. Toi aussi.",
+    "Les sacrifices du soir sont encore agréables."
+   ],
+   "night": [
+    "Service tardif, {name} ? Le Seigneur veille sur toi.",
+    "Il ne sommeille ni ne dort, {name}. Toi, en revanche…",
+    "{name}, fidèle jusque dans les détails de fin de soirée. Respect.",
+    "Huile de minuit, {name} — oint, mais repose-toi bientôt s'il te plaît.",
+    "Bonsoir, {name}. Le repos est aussi un culte.",
+    "Heures tranquilles, {name}. Mains fermes. Travail saint.",
+    "Encore un enregistrement, encore un peu de repos.",
+    "Même le temple a fini par fermer.",
+    "Heures de service crépusculaires — pointage silencieux."
+   ]
+  },
+  "hineni": {
+   "morning": [
+    [
+     "Bonjour, {name}.",
+     "Les registres sont ouverts."
+    ],
+    [
+     "Debout et en tête, {name}.",
+     "Les leaders se rassemblent."
+    ],
+    [
+     "L'aube, {name}.",
+     "Mains fermes. Travail saint."
+    ],
+    [
+     "Tôt debout, {name}.",
+     "Les fidèles arrivent les premiers."
+    ],
+    [
+     "Bon matin, {name}.",
+     "Un jour de plus au service."
+    ],
+    [
+     "En place pour compter, {name}.",
+     "Les leaders s'assemblent."
+    ]
+   ],
+   "midday": [
+    [
+     "Bon après-midi, {name}.",
+     "Continuez le décompte."
+    ],
+    [
+     "Mi-journée, {name}.",
+     "La session est en cours."
+    ],
+    [
+     "Toujours en route, {name}.",
+     "Les leaders continuent d'arriver."
+    ],
+    [
+     "On avance, {name}.",
+     "Chaque leader compte."
+    ],
+    [
+     "À mi-chemin, {name}.",
+     "Fidèle aussi l'après-midi."
+    ],
+    [
+     "Après-midi, {name}.",
+     "Les registres restent ouverts."
+    ]
+   ],
+   "evening": [
+    [
+     "Bonsoir, {name}.",
+     "Les leaders se rassemblent."
+    ],
+    [
+     "Service du soir, {name}.",
+     "Marquez-les présents."
+    ],
+    [
+     "La veillée du soir, {name}.",
+     "Fidèle jusqu'au bout."
+    ],
+    [
+     "Appel du crépuscule, {name}.",
+     "Chaque leader compté."
+    ],
+    [
+     "Soirée, {name}.",
+     "Le travail du jour continue."
+    ],
+    [
+     "Dernier décompte, {name}.",
+     "Faites-en un bon."
+    ]
+   ],
+   "night": [
+    [
+     "Heures calmes, {name}.",
+     "Mains fermes. Travail saint."
+    ],
+    [
+     "Session tardive, {name}.",
+     "Les dévoués sont là."
+    ],
+    [
+     "Veillée nocturne, {name}.",
+     "On compte encore. On reste fidèles."
+    ],
+    [
+     "Encore debout, {name}.",
+     "Fidélité tard dans la nuit."
+    ],
+    [
+     "Les étoiles sortent, {name}.",
+     "Vos leaders aussi."
+    ],
+    [
+     "La dernière heure, {name}.",
+     "Marquez-les présents."
+    ]
+   ],
+   "admin": [
+    [
+     "Content de vous voir, {name}.",
+     "Les registres sont les vôtres."
+    ],
+    [
+     "Supervision constante, {name}.",
+     "Chaque leader a un nom."
+    ],
+    [
+     "Suivez bien, {name}.",
+     "Dirigez bien."
+    ],
+    [
+     "Les chiffres comptent, {name}.",
+     "Gardez-les exacts."
+    ],
+    [
+     "Vos leaders ont besoin de vous, {name}.",
+     "Chaque check-in compte."
+    ],
+    [
+     "Registres fidèles, {name}.",
+     "De bonnes décisions demain."
+    ],
+    [
+     "Précision, {name}.",
+     "En présence. En ministère."
+    ],
+    [
+     "Derrière chaque check-in, {name}.",
+     "Un leader que vous investissez."
+    ],
+    [
+     "Belle équipe, {name}.",
+     "Vous suivez qui se présente."
+    ],
+    [
+     "Responsabilité, {name}.",
+     "Ça commence par qui se présente."
+    ],
+    [
+     "Le registre, {name}.",
+     "Votre premier bulletin de notes."
+    ],
+    [
+     "Excellence, {name}.",
+     "En check-in et en leadership."
+    ],
+    [
+     "Votre supervision, {name}.",
+     "Fait toute la différence."
+    ],
+    [
+     "Un événement bien géré, {name}.",
+     "Commence par vous."
+    ],
+    [
+     "Chaque leader absent, {name}.",
+     "A un nom. Connaissez-le."
+    ],
+    [
+     "Bons registres, {name}.",
+     "Meilleures décisions demain."
+    ],
+    [
+     "Fidélité, {name}.",
+     "C'est mesurable. Vous la mesurez."
+    ],
+    [
+     "La santé de l'équipe, {name}.",
+     "Se voit dans la présence."
+    ],
+    [
+     "Tenir la ligne, {name}.",
+     "Un check-in à la fois."
+    ],
+    [
+     "Tous les yeux sur le registre, {name}.",
+     "Faites que ça compte."
+    ]
+   ],
+   "leader": [
+    [
+     "Présent et compté, {name}.",
+     "Votre fidélité est notée."
+    ],
+    [
+     "Vous êtes là, {name}.",
+     "C'est déjà du leadership."
+    ],
+    [
+     "À l'heure, {name}.",
+     "C'est une forme de leadership."
+    ],
+    [
+     "Vous voilà, {name}.",
+     "Compté. Présent. Valorisé."
+    ],
+    [
+     "Content de vous voir, {name}.",
+     "Votre présence parle d'abord."
+    ],
+    [
+     "Constant, {name}.",
+     "Sa propre forme d'excellence."
+    ],
+    [
+     "Présentez-vous, {name}.",
+     "Montez en leadership."
+    ],
+    [
+     "Fidèle, {name}.",
+     "Dans les petites choses — comme se présenter."
+    ],
+    [
+     "Dans la salle, {name}.",
+     "Là où ça compte le plus."
+    ],
+    [
+     "Ici, {name}.",
+     "Présent et prêt à servir."
+    ],
+    [
+     "Leadership, {name}.",
+     "Commence dès votre arrivée."
+    ],
+    [
+     "Un leader présent, {name}.",
+     "Est un leader engagé."
+    ],
+    [
+     "Chaque check-in, {name}.",
+     "Est un petit acte d'engagement."
+    ],
+    [
+     "Votre présence, {name}.",
+     "Parle avant vous."
+    ],
+    [
+     "Être ici, {name}.",
+     "Compte plus que vous ne le pensez."
+    ],
+    [
+     "Les meilleurs leaders, {name}.",
+     "Sont toujours dans la salle."
+    ],
+    [
+     "Compté, {name}.",
+     "Présent. Valorisé."
+    ],
+    [
+     "Vous êtes là, {name}.",
+     "C'est déjà quelque chose."
+    ],
+    [
+     "Présent, {name}.",
+     "Et comptabilisé."
+    ],
+    [
+     "Toujours présent, {name}.",
+     "C'est tout le jeu."
+    ]
+   ]
+  }
+ },
+ "de": {
+  "guest": "Freund",
+  "synago": {
+   "lateNight": [
+    "{name}, zu dieser Stunde? Paulus-und-Silas-Modus aktiviert.",
+    "Wächter {name}, wie steht es um die Nacht? Anscheinend noch mehr Verwaltung.",
+    "{name}, selbst die Jünger haben geschlafen. Nur so nebenbei gesagt.",
+    "Der Geist ist willig, {name} — aber lassen Sie das Fleisch bald schlafen.",
+    "Öl brennt um {name} Uhr. Der Himmel sieht Sie.",
+    "Er schlummert nicht und schläft nicht, {name}. Sie sollten es aber tun.",
+    "Mitternachtsöl fühlt sich anders an.",
+    "Seien Sie nüchtern, seien Sie wachsam — und bitte bald waagerecht.",
+    "Erheben Sie Ihre Hände im Heiligtum, bei Nacht. Oder im Dashboard."
+   ],
+   "earlyMorning": [
+    "Stehen Sie auf und werden Sie licht, {name} — die Gnaden sind heute Morgen neu.",
+    "Früher Vogel {name}. Der Wurm verneigt sich respektvoll.",
+    "Er erwacht Morgen für Morgen, {name}. Sie halten mit.",
+    "{name}, wach vor Sonnenaufgang — große „Ich suche dich früh“-Energie.",
+    "Verwaltung vor der Morgendämmerung, {name}. Der Wächter ist einverstanden.",
+    "Guten Morgen, {name}. Die Freude kommt am Morgen — und Sie auch.",
+    "Augen auf, {name}. Herz wach. Los geht's.",
+    "Die Morgensterne sangen zusammen. Sie sind die Zugabe.",
+    "Neuer Tag, frische Salbung.",
+    "Bevor der Tau sich hebt — diese Art von Hingabe."
+   ],
+   "morning": [
+    "Guten Morgen, {name}. Gnaden: frisch aus der Packung.",
+    "Kaffee in der einen Hand, Berufung in der anderen — los geht's, {name}.",
+    "Morgen, {name}. Dies ist der Tag, den der Herr gemacht hat.",
+    "{name}, die Ernte ist groß — und die To-do-Liste auch.",
+    "{name}, die Freude des Herrn ist Ihre Stärke.",
+    "Diensttunden bei Tageslicht, {name}. Auf geht's.",
+    "Willkommen, {name}. Klein anfangen, treu beenden.",
+    "Starker Kaffee, stärkere Berufung.",
+    "Jede gute Gabe kommt von oben herab — auch heute.",
+    "Sonnenaufgang: erledigt. To-do-Liste: ausstehend."
+   ],
+   "midday": [
+    "Mittags-Check-in, {name}. Haben Sie schon gegessen?",
+    "Die Sonne steht hoch, {name}. Die Ansprüche noch höher.",
+    "{name}, mitten im Tag. Bleiben Sie standhaft.",
+    "Mittagspause oder Verwaltungspause, {name}? Beides.",
+    "Willkommen zurück, {name}. Der Tag gehört noch Ihnen.",
+    "Seien Sie still, {name} — aber erst, nachdem das Formular abgeschickt ist.",
+    "Hoher Mittag, heilige Geschäftigkeit.",
+    "Das Licht ist am hellsten. Der Auftrag auch.",
+    "Selbst Elia hat gegessen, bevor er lief."
+   ],
+   "afternoon": [
+    "Guten Nachmittag, {name}. Stark beenden schlägt stark anfangen.",
+    "{name}, laufen Sie mit Geduld den Lauf, der vor Ihnen liegt — auch den Verwaltungsteil.",
+    "{name}, treu im Kleinen, treu im Großen.",
+    "Produktivitätsfenster geöffnet, {name}. Nickerchen sind auch biblisch.",
+    "Nachmittag, {name}. Bleiben Sie dran.",
+    "Der Tag ist noch nicht vorbei, {name}. Die Berufung auch nicht.",
+    "Immer noch standhaft. Immer noch im Dienst.",
+    "Die Nachmittagsschicht ist ungeschlagen.",
+    "Langsam und stetig gewinnt das Rennen des Königreichs."
+   ],
+   "evening": [
+    "Guten Abend, {name}. Tag gut genutzt?",
+    "Abendverwaltung, {name}. Pastor-Modus: immer noch aktiv.",
+    "{name}, der Tag ist weit fortgeschritten — die Arbeit war gut.",
+    "Sonnenuntergang, {name}. Das Dashboard leuchtet noch.",
+    "Willkommen zurück, {name}. Ein letzter Schub.",
+    "Er gibt seinen Geliebten Schlaf, {name} — gleich nachdem Sie diesen Gottesdienst eingezahlt haben.",
+    "Verwaltung bei Sonnenuntergang. Heilig, aber etwas müde.",
+    "Die Kühle des Tages — Gott wandelt. Sie auch.",
+    "Abendopfer sind noch annehmbar."
+   ],
+   "night": [
+    "Spätschicht, {name}? Der Herr wacht über Sie.",
+    "Er schlummert nicht und schläft nicht, {name}. Sie hingegen…",
+    "{name}, treu bis in die spätabendlichen Details. Respekt.",
+    "Mitternachtsöl verbrennen, {name} — gesalbt, aber ruhen Sie sich bitte bald aus.",
+    "Guten Abend, {name}. Ruhe ist auch Anbetung.",
+    "Ruhige Stunden, {name}. Ruhige Hände. Heilige Arbeit.",
+    "Noch ein Eintrag, noch eine Ruhepause.",
+    "Selbst der Tempel schloss irgendwann.",
+    "Dämmerungs-Diensttunden — stilles Einstempeln."
+   ]
+  },
+  "hineni": {
+   "morning": [
+    [
+     "Guten Morgen, {name}.",
+     "Die Listen sind offen."
+    ],
+    [
+     "Steh auf und leite, {name}.",
+     "Die Leiter versammeln sich."
+    ],
+    [
+     "Tagesanbruch, {name}.",
+     "Ruhige Hände. Heilige Arbeit."
+    ],
+    [
+     "Früher Start, {name}.",
+     "Die Treuen sind zuerst da."
+    ],
+    [
+     "Morgen, {name}.",
+     "Ein weiterer Tag treuen Dienstes."
+    ],
+    [
+     "Wach und am Zählen, {name}.",
+     "Die Leiter kommen zusammen."
+    ]
+   ],
+   "midday": [
+    [
+     "Guten Tag, {name}.",
+     "Zähl weiter."
+    ],
+    [
+     "Mittag, {name}.",
+     "Die Sitzung läuft."
+    ],
+    [
+     "Immer noch dabei, {name}.",
+     "Es kommen noch Leiter."
+    ],
+    [
+     "Weiter so, {name}.",
+     "Jeder gezählte Leiter ist wichtig."
+    ],
+    [
+     "Die Hälfte ist geschafft, {name}.",
+     "Treu auch am Nachmittag."
+    ],
+    [
+     "Schönen Nachmittag, {name}.",
+     "Die Listen sind offen."
+    ]
+   ],
+   "evening": [
+    [
+     "Guten Abend, {name}.",
+     "Die Leiter versammeln sich."
+    ],
+    [
+     "Abendgottesdienst, {name}.",
+     "Trag sie als anwesend ein."
+    ],
+    [
+     "Die Abendwache, {name}.",
+     "Treu bis zum Ende."
+    ],
+    [
+     "Appell in der Dämmerung, {name}.",
+     "Jeder Leiter ist erfasst."
+    ],
+    [
+     "Schönen Abend, {name}.",
+     "Die Arbeit des Tages geht weiter."
+    ],
+    [
+     "Letzte Zählung, {name}.",
+     "Mach sie gut."
+    ]
+   ],
+   "night": [
+    [
+     "Stille Stunden, {name}.",
+     "Ruhige Hände. Heilige Arbeit."
+    ],
+    [
+     "Späte Sitzung, {name}.",
+     "Die Hingegebenen sind da."
+    ],
+    [
+     "Nachtwache, {name}.",
+     "Immer noch am Zählen. Immer noch treu."
+    ],
+    [
+     "Hell leuchtend, {name}.",
+     "Treue bis spät in die Nacht."
+    ],
+    [
+     "Die Sterne sind da, {name}.",
+     "Deine Leiter auch."
+    ],
+    [
+     "Die letzte Stunde, {name}.",
+     "Trag sie als anwesend ein."
+    ]
+   ],
+   "admin": [
+    [
+     "Schön, dich zu sehen, {name}.",
+     "Die Listen gehören dir."
+    ],
+    [
+     "Stete Aufsicht, {name}.",
+     "Jeder Leiter hat einen Namen."
+    ],
+    [
+     "Führe gut Buch, {name}.",
+     "Leite gut."
+    ],
+    [
+     "Die Zahlen zählen, {name}.",
+     "Halte sie wahr."
+    ],
+    [
+     "Deine Leiter brauchen dich, {name}.",
+     "Jeder Check-in zählt."
+    ],
+    [
+     "Treue Aufzeichnungen, {name}.",
+     "Gute Entscheidungen morgen."
+    ],
+    [
+     "Genauigkeit, {name}.",
+     "Beim Besuch. Im Dienst."
+    ],
+    [
+     "Hinter jedem Check-in, {name}.",
+     "Steht ein Leiter, in den du investierst."
+    ],
+    [
+     "Starkes Team, {name}.",
+     "Du siehst, wer kommt."
+    ],
+    [
+     "Verantwortung, {name}.",
+     "Beginnt damit, wer kommt."
+    ],
+    [
+     "Die Liste, {name}.",
+     "Ist dein erstes Zeugnis."
+    ],
+    [
+     "Exzellenz, {name}.",
+     "Beim Check-in und in der Leitung."
+    ],
+    [
+     "Deine Aufsicht, {name}.",
+     "Macht den Unterschied."
+    ],
+    [
+     "Eine gut geführte Veranstaltung, {name}.",
+     "Beginnt mit dir."
+    ],
+    [
+     "Jeder abwesende Leiter, {name}.",
+     "Hat einen Namen. Kenne ihn."
+    ],
+    [
+     "Gute Aufzeichnungen, {name}.",
+     "Bessere Entscheidungen morgen."
+    ],
+    [
+     "Treue, {name}.",
+     "Ist messbar. Du misst sie."
+    ],
+    [
+     "Die Gesundheit des Teams, {name}.",
+     "Zeigt sich im Besuch."
+    ],
+    [
+     "Du hältst die Stellung, {name}.",
+     "Ein Check-in nach dem anderen."
+    ],
+    [
+     "Alle Augen auf die Liste, {name}.",
+     "Mach, dass es zählt."
+    ]
+   ],
+   "leader": [
+    [
+     "Anwesend und gezählt, {name}.",
+     "Deine Treue wird gesehen."
+    ],
+    [
+     "Du bist gekommen, {name}.",
+     "Das ist schon Leiterschaft."
+    ],
+    [
+     "Pünktlich sein, {name}.",
+     "Ist eine Form der Leitung."
+    ],
+    [
+     "Da bist du, {name}.",
+     "Gezählt. Anwesend. Geschätzt."
+    ],
+    [
+     "Schön, dich zu sehen, {name}.",
+     "Deine Anwesenheit spricht zuerst."
+    ],
+    [
+     "Beständigkeit, {name}.",
+     "Eine eigene Art von Exzellenz."
+    ],
+    [
+     "Sei da, {name}.",
+     "Geh voran."
+    ],
+    [
+     "Treu, {name}.",
+     "In den kleinen Dingen — wie dem Kommen."
+    ],
+    [
+     "Im Raum, {name}.",
+     "Wo es am meisten zählt."
+    ],
+    [
+     "Hier, {name}.",
+     "Anwesend und bereit zu dienen."
+    ],
+    [
+     "Leiterschaft, {name}.",
+     "Beginnt, sobald du ankommst."
+    ],
+    [
+     "Ein anwesender Leiter, {name}.",
+     "Ist ein engagierter Leiter."
+    ],
+    [
+     "Jeder Check-in, {name}.",
+     "Ist ein kleines Zeichen der Hingabe."
+    ],
+    [
+     "Dein Kommen, {name}.",
+     "Spricht, bevor du es tust."
+    ],
+    [
+     "Hier zu sein, {name}.",
+     "Bedeutet mehr, als du denkst."
+    ],
+    [
+     "Die besten Leiter, {name}.",
+     "Sind immer im Raum."
+    ],
+    [
+     "Gezählt, {name}.",
+     "Anwesend. Geschätzt."
+    ],
+    [
+     "Du bist hier, {name}.",
+     "Das ist schon etwas."
+    ],
+    [
+     "Anwesend, {name}.",
+     "Und erfasst."
+    ],
+    [
+     "Du kommst immer wieder, {name}.",
+     "Darauf kommt es an."
+    ]
+   ]
+  }
+ },
+ "pt": {
+  "guest": "amigo",
+  "synago": {
+   "lateNight": [
+    "{name}, a esta hora? Modo Paulo-e-Silas ativado.",
+    "Sentinela {name}, o que se passa com a noite? Aparentemente, mais trabalho administrativo.",
+    "{name}, até os discípulos dormiam. Só estou dizendo, com carinho.",
+    "O espírito está pronto, {name} — mas deixe a carne descansar logo.",
+    "Óleo queimando às {name} horas. O céu está vendo.",
+    "Ele não tosqueneja nem dorme, {name}. Você, porém, deveria.",
+    "O óleo da meia-noite é diferente.",
+    "Seja sóbrio, seja vigilante — e, por favor, deite-se logo.",
+    "Levante as mãos no santuário, à noite. Ou no painel."
+   ],
+   "earlyMorning": [
+    "Levante-se e resplandeça, {name} — as misericórdias são novas nesta manhã.",
+    "{name}, o madrugador. A minhoca se curva com respeito.",
+    "Ele desperta manhã após manhã, {name}. Você está acompanhando.",
+    "{name}, acordado antes do nascer do sol — energia de \"eu te busco cedo\".",
+    "Trabalho administrativo antes do amanhecer, {name}. A sentinela aprova.",
+    "Bom dia, {name}. A alegria vem pela manhã — e você também.",
+    "Olhos abertos, {name}. Coração desperto. Vamos lá.",
+    "As estrelas da manhã cantavam juntas. Você é o bis.",
+    "Novo dia, unção renovada.",
+    "Antes que o orvalho suba — esse tipo de devoção."
+   ],
+   "morning": [
+    "Bom dia, {name}. Misericórdias recém-saídas do forno.",
+    "Café em uma mão, chamado na outra — vamos, {name}.",
+    "Bom dia, {name}. Este é o dia que o Senhor fez.",
+    "{name}, a colheita é grande — e a lista de tarefas também.",
+    "{name}, a alegria do Senhor é a sua força.",
+    "Horas de serviço à luz do dia, {name}. Vamos em frente.",
+    "Bem-vindo, {name}. Comece pequeno, termine fiel.",
+    "Café forte, chamado mais forte ainda.",
+    "Todo dom perfeito vem do alto — incluindo hoje.",
+    "Nascer do sol: feito. Lista de tarefas: pendente."
+   ],
+   "midday": [
+    "Check-in do meio-dia, {name}. Você já comeu?",
+    "O sol está alto, {name}. Os padrões, mais ainda.",
+    "{name}, na metade do dia. Fique firme.",
+    "Pausa para almoço ou pausa administrativa, {name}? As duas.",
+    "Bem-vindo de volta, {name}. O dia ainda é seu.",
+    "Fique quieto, {name} — mas só depois de enviar o formulário.",
+    "Meio-dia em ponto, santa correria.",
+    "A luz está no seu ponto mais forte. A missão também.",
+    "Até Elias comeu antes de correr."
+   ],
+   "afternoon": [
+    "Boa tarde, {name}. Terminar forte vale mais que começar forte.",
+    "{name}, corra com paciência a corrida que está diante de você — até a parte administrativa.",
+    "{name}, fiel no pouco, fiel no muito.",
+    "Janela de produtividade aberta, {name}. Sonecas também são bíblicas.",
+    "Boa tarde, {name}. Siga em frente.",
+    "O dia não acabou, {name}. O chamado também não.",
+    "Ainda de pé. Ainda servindo.",
+    "O turno da tarde é invicto.",
+    "Devagar e sempre vence a corrida do reino."
+   ],
+   "evening": [
+    "Boa noite, {name}. Dia bem aproveitado?",
+    "Trabalho administrativo noturno, {name}. Modo pastor: ainda ativo.",
+    "{name}, o dia já está avançado — o trabalho foi bom.",
+    "Sol se pondo, {name}. O painel ainda brilha.",
+    "Bem-vindo de volta, {name}. Um último esforço.",
+    "Ele dá sono aos que ama, {name} — logo depois que você depositar esse culto.",
+    "Trabalho administrativo do pôr do sol. Santo, mas um pouco cansado.",
+    "O frescor do dia — Deus caminha. Você também.",
+    "Os sacrifícios da tarde ainda são aceitáveis."
+   ],
+   "night": [
+    "Turno da noite, {name}? O Senhor vela por você.",
+    "Ele não tosqueneja nem dorme, {name}. Você, por outro lado…",
+    "{name}, fiel até nos detalhes da madrugada. Respeito.",
+    "Queimando o óleo da meia-noite, {name} — ungido, mas descanse logo, por favor.",
+    "Boa noite, {name}. Descansar também é adoração.",
+    "Horas tranquilas, {name}. Mãos firmes. Trabalho santo.",
+    "Mais um registro, mais um descanso.",
+    "Até o templo fechou, eventualmente.",
+    "Horas de serviço do crepúsculo — batendo ponto em silêncio."
+   ]
+  },
+  "hineni": {
+   "morning": [
+    [
+     "Bom dia, {name}.",
+     "As listas estão abertas."
+    ],
+    [
+     "Levante-se e lidere, {name}.",
+     "Os líderes estão se reunindo."
+    ],
+    [
+     "O dia raiou, {name}.",
+     "Mãos firmes. Obra santa."
+    ],
+    [
+     "Começando cedo, {name}.",
+     "Os fiéis chegam primeiro."
+    ],
+    [
+     "Bom dia, {name}.",
+     "Mais um dia de serviço fiel."
+    ],
+    [
+     "De pé e contando, {name}.",
+     "Os líderes estão chegando."
+    ]
+   ],
+   "midday": [
+    [
+     "Boa tarde, {name}.",
+     "Continue a contagem."
+    ],
+    [
+     "Meio-dia, {name}.",
+     "A sessão está ao vivo."
+    ],
+    [
+     "Seguindo em frente, {name}.",
+     "Os líderes continuam chegando."
+    ],
+    [
+     "Avante, {name}.",
+     "Cada líder contado importa."
+    ],
+    [
+     "Metade do caminho, {name}.",
+     "Fiel também à tarde."
+    ],
+    [
+     "Boa tarde, {name}.",
+     "As listas estão abertas."
+    ]
+   ],
+   "evening": [
+    [
+     "Boa noite, {name}.",
+     "Os líderes estão se reunindo."
+    ],
+    [
+     "Culto da noite, {name}.",
+     "Marque a presença deles."
+    ],
+    [
+     "A vigília da noite, {name}.",
+     "Fiel até o fim."
+    ],
+    [
+     "Chamada ao entardecer, {name}.",
+     "Todos os líderes contados."
+    ],
+    [
+     "Boa noite, {name}.",
+     "O trabalho do dia continua."
+    ],
+    [
+     "Última contagem, {name}.",
+     "Que seja boa."
+    ]
+   ],
+   "night": [
+    [
+     "Horas tranquilas, {name}.",
+     "Mãos firmes. Obra santa."
+    ],
+    [
+     "Sessão tardia, {name}.",
+     "Os dedicados estão aqui."
+    ],
+    [
+     "Vigília noturna, {name}.",
+     "Ainda contando. Ainda fiel."
+    ],
+    [
+     "Brilhando forte, {name}.",
+     "Fidelidade noite adentro."
+    ],
+    [
+     "As estrelas saíram, {name}.",
+     "Seus líderes também."
+    ],
+    [
+     "A última hora, {name}.",
+     "Marque a presença deles."
+    ]
+   ],
+   "admin": [
+    [
+     "Bom ver você, {name}.",
+     "As listas são suas."
+    ],
+    [
+     "Supervisão firme, {name}.",
+     "Cada líder tem um nome."
+    ],
+    [
+     "Acompanhe bem, {name}.",
+     "Lidere bem."
+    ],
+    [
+     "Os números importam, {name}.",
+     "Mantenha-os verdadeiros."
+    ],
+    [
+     "Seus líderes precisam de você, {name}.",
+     "Cada check-in conta."
+    ],
+    [
+     "Registros fiéis, {name}.",
+     "Boas decisões amanhã."
+    ],
+    [
+     "Precisão, {name}.",
+     "Na presença. No ministério."
+    ],
+    [
+     "Por trás de cada check-in, {name}.",
+     "Um líder em quem você investe."
+    ],
+    [
+     "Equipe forte, {name}.",
+     "Você acompanha quem comparece."
+    ],
+    [
+     "Responsabilidade, {name}.",
+     "Começa por quem comparece."
+    ],
+    [
+     "A lista, {name}.",
+     "É seu primeiro boletim."
+    ],
+    [
+     "Excelência, {name}.",
+     "No check-in e na liderança."
+    ],
+    [
+     "Sua supervisão, {name}.",
+     "Faz toda a diferença."
+    ],
+    [
+     "Um evento bem conduzido, {name}.",
+     "Começa com você."
+    ],
+    [
+     "Cada líder ausente, {name}.",
+     "Tem um nome. Conheça-o."
+    ],
+    [
+     "Bons registros, {name}.",
+     "Decisões melhores amanhã."
+    ],
+    [
+     "Fidelidade, {name}.",
+     "É mensurável. Você a mede."
+    ],
+    [
+     "A saúde da equipe, {name}.",
+     "Aparece na presença."
+    ],
+    [
+     "Mantendo a linha, {name}.",
+     "Um check-in de cada vez."
+    ],
+    [
+     "Todos os olhos na lista, {name}.",
+     "Faça valer."
+    ]
+   ],
+   "leader": [
+    [
+     "Presente e contado, {name}.",
+     "Sua fidelidade foi notada."
+    ],
+    [
+     "Você veio, {name}.",
+     "Isso já é liderança."
+    ],
+    [
+     "Chegar na hora, {name}.",
+     "É uma forma de liderança."
+    ],
+    [
+     "Aqui está você, {name}.",
+     "Contado. Presente. Valorizado."
+    ],
+    [
+     "Bom ver você, {name}.",
+     "Sua presença fala primeiro."
+    ],
+    [
+     "Constância, {name}.",
+     "Uma excelência própria."
+    ],
+    [
+     "Compareça, {name}.",
+     "Lidere."
+    ],
+    [
+     "Fiel, {name}.",
+     "Nas pequenas coisas — como comparecer."
+    ],
+    [
+     "Na sala, {name}.",
+     "Onde mais importa."
+    ],
+    [
+     "Aqui, {name}.",
+     "Presente e pronto para servir."
+    ],
+    [
+     "Liderança, {name}.",
+     "Começa no momento em que você chega."
+    ],
+    [
+     "Um líder presente, {name}.",
+     "É um líder envolvido."
+    ],
+    [
+     "Cada check-in, {name}.",
+     "É um pequeno ato de compromisso."
+    ],
+    [
+     "Sua presença, {name}.",
+     "Fala antes de você."
+    ],
+    [
+     "Estar aqui, {name}.",
+     "Importa mais do que você imagina."
+    ],
+    [
+     "Os melhores líderes, {name}.",
+     "Estão sempre na sala."
+    ],
+    [
+     "Contado, {name}.",
+     "Presente. Valorizado."
+    ],
+    [
+     "Você está aqui, {name}.",
+     "Isso já é alguma coisa."
+    ],
+    [
+     "Presente, {name}.",
+     "E contabilizado."
+    ],
+    [
+     "Continuando a comparecer, {name}.",
+     "É isso que conta."
+    ]
+   ]
+  }
+ }
+}

@@ -55,7 +55,7 @@ export function isAuthFailure(error: unknown): boolean {
     return true
   }
   const message = messageOf(error)
-  return /unauthenticated|unauthorized|jwt expired|invalid token|not authenticated/i.test(message)
+  return /identity_required|unauthenticated|unauthorized|jwt expired|invalid token|not authenticated/i.test(message)
     && !isNetworkError(error)
 }
 

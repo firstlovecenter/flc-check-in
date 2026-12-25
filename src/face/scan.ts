@@ -4,7 +4,7 @@ import type { FaceEngine } from './engine'
 import { averageTemplate, faceBrightness, headTurn, similarityScore, type Face, type Pixels } from './geometry'
 
 export type ScanMode = 'enrol' | 'check'
-export type Prompt = 'look' | 'one_person' | 'closer' | 'light' | 'left' | 'right' | 'hold' | 'photo'
+export type Prompt = 'look' | 'next' | 'one_person' | 'closer' | 'light' | 'left' | 'right' | 'hold' | 'photo'
 export type Step = { prompt: Prompt; progress: number; templates?: number[][] }
 
 const STRAIGHT = 0.25
@@ -19,8 +19,8 @@ const MIN_REALNESS = 0.6
 const SAME_PERSON = 0.42
 
 /**
- * One scan: a few straight-ahead frames, then a head turn, which a printed photo can't do.
- * Setup asks for both turns, in order; check-in asks for one, picked at random.
+ * One scan. Check-in needs only a few straight-ahead frames, each checked for being a photo or screen.
+ * Setup also asks for a turn to each side, so later scans match from slight angles.
  */
 export class FaceScan {
   private front: Float32Array[] = []
@@ -28,14 +28,16 @@ export class FaceScan {
   private turned: Float32Array[] = []
   private readonly turns: ('left' | 'right')[]
 
-  constructor(private readonly engine: FaceEngine, private readonly mode: ScanMode, random: () => number = Math.random) {
-    this.turns = mode === 'enrol' ? ['left', 'right'] : [random() < 0.5 ? 'left' : 'right']
+  /** `justDone`: whoever was scanned last. They are not scanned again until they step away. */
+  constructor(private readonly engine: FaceEngine, mode: ScanMode, private justDone: Float32Array | null = null) {
+    this.turns = mode === 'enrol' ? ['left', 'right'] : []
   }
 
   async next(image: Pixels): Promise<Step> {
     const faces = (await this.engine.detect(image)).filter((f) => f.width > image.width * 0.1)
     if (faces.length !== 1) {
       this.reset()
+      if (!faces.length) this.justDone = null
       return this.ask(faces.length ? 'one_person' : 'look')
     }
     const face = faces[0]
@@ -47,6 +49,10 @@ export class FaceScan {
   private async takeFront(image: Pixels, face: Face): Promise<Step> {
     if (Math.abs(headTurn(face)) > STRAIGHT) return this.ask('look')
     const template = await this.engine.describe(image, face)
+    if (this.justDone) {
+      if (similarityScore(this.justDone, template) >= SAME_PERSON) return this.ask('next')
+      this.justDone = null
+    }
     if (this.front.length && similarityScore(this.front[0], template) < SAME_PERSON) {
       this.reset()
       return this.ask('look')
@@ -58,7 +64,7 @@ export class FaceScan {
       this.reset()
       return this.ask('photo')
     }
-    return this.ask(this.turns[0])
+    return this.turns.length ? this.ask(this.turns[0]) : this.finish()
   }
 
   private async takeTurn(image: Pixels, face: Face): Promise<Step> {
@@ -69,8 +75,11 @@ export class FaceScan {
     if (similarityScore(averageTemplate(this.front), template) < SAME_PERSON) return this.ask(wanted)
     this.turned.push(template)
     if (this.turned.length < this.turns.length) return this.ask(this.turns[this.turned.length])
-    const front = averageTemplate(this.front)
-    const templates = (this.mode === 'enrol' ? [front, ...this.turned] : [front]).map((t) => Array.from(t, (n) => Number(n.toFixed(6))))
+    return this.finish()
+  }
+
+  private finish(): Step {
+    const templates = [averageTemplate(this.front), ...this.turned].map((t) => Array.from(t, (n) => Number(n.toFixed(6))))
     this.reset()
     return { prompt: 'hold', progress: 1, templates }
   }

@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 #if canImport(CoreImage)
@@ -43,9 +44,9 @@ struct QRDisplayView: View {
                     }
                 } else if let evt = selectedEvent {
                     if events.count > 1 {
-                        Picker("Event", selection: $selectedEventId) {
+                        Picker(tr("Event"), selection: $selectedEventId) {
                             ForEach(events) { e in
-                                Text(e.name).tag(e.id)
+                                Text(tr(e.name)).tag(e.id)
                             }
                         }
                         .pickerStyle(.menu)
@@ -58,7 +59,7 @@ struct QRDisplayView: View {
                     HineniCard(padding: 22) {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             VStack(spacing: 18) {
-                                Text(evt.name)
+                                Text(tr(evt.name))
                                     .font(.title3.weight(.bold))
                                     .foregroundStyle(HineniTheme.foreground)
                                     .multilineTextAlignment(.center)
@@ -73,7 +74,7 @@ struct QRDisplayView: View {
                                         .background(.white)
                                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 } else if let codes, !codes.ok || codes.qr?.isEmpty != false {
-                                    Text(unavailableMessage(codes))
+                                    Text(tr(unavailableMessage(codes)))
                                         .font(.subheadline)
                                         .foregroundStyle(HineniTheme.mutedForeground)
                                         .multilineTextAlignment(.center)
@@ -85,14 +86,14 @@ struct QRDisplayView: View {
 
                                 if let pin = codes?.rotatingPin(at: context.date) {
                                     VStack(spacing: 6) {
-                                        Text("ROTATING PIN")
+                                        Text(tr("ROTATING PIN"))
                                             .font(.caption.weight(.bold))
                                             .foregroundStyle(HineniTheme.mutedForeground)
-                                        Text(pin)
+                                        Text(tr(pin))
                                             .font(.system(size: 38, weight: .bold, design: .monospaced))
                                             .kerning(4)
                                             .foregroundStyle(HineniTheme.brandPink)
-                                        Text("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s")
+                                        Text(tr("Refreshes in \(codes?.pinSecondsLeft(at: context.date) ?? 15)s"))
                                             .font(.caption)
                                             .monospacedDigit()
                                             .foregroundStyle(HineniTheme.mutedForeground)
@@ -104,7 +105,7 @@ struct QRDisplayView: View {
                         }
                     }
 
-                    Toggle("Keep Screen Awake (Kiosk Mode)", isOn: $keepScreenAwake)
+                    Toggle(tr("Keep Screen Awake (Kiosk Mode)"), isOn: $keepScreenAwake)
                         .padding()
                         .background(HineniTheme.card)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -113,11 +114,11 @@ struct QRDisplayView: View {
             .padding(16)
         }
         .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle("Venue Display")
+        .navigationTitle(tr("Venue Display"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
+                Button(tr("Close")) { dismiss() }
             }
         }
         .task(id: selectedEventId) {

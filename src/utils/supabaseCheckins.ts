@@ -9,7 +9,7 @@ import { getUserLeadershipRefs } from './userScope'
 import { childScopeLevel, getChildChurches, getChurchAncestors } from './membersApi'
 import { fetchDescendantScopesFromDb } from './hierarchyCache'
 import { isNetworkError } from './network'
-import { renewSupabaseIdentity } from './supabaseTokenExchange'
+import { getSupabaseAccessToken, renewSupabaseIdentity } from './supabaseTokenExchange'
 import type { AppUser, CheckinEventRow } from '../types/app'
 
 type FocusedScope = { level?: string; id?: string }
@@ -1623,6 +1623,10 @@ async function insertManualCheckInLegacy({ eventId, admin, member, lat, lng, fin
 // ─── Dashboard reads ────────────────────────────────────────────────────────
 
 export async function listCheckedIn(eventId): Promise<any[]> {
+  // Row security answers an unidentified reader with an empty list, which would show everyone as absent.
+  if (import.meta.env.VITE_USE_SUPABASE_TOKEN_EXCHANGE === '1' && !(await getSupabaseAccessToken())) {
+    throw new Error('identity_required')
+  }
   return fetchAllPages<any>((from, to) =>
     supabase
       .from('checkin_records')
@@ -1821,18 +1825,27 @@ export interface ScopeRollupRow {
   attended: number
 }
 
-/** Per-sub-scope attendance, grouped in Postgres (migration 044).
+/** Per-sub-scope attendance, grouped in Postgres (migration 20261225003000).
+ *  Someone who belongs to two sub-churches is counted in both, so a row always
+ *  equals the list it opens and the rows can add up to more than the total.
  *  Deliberately server-side: the old client-side breakdown needed the whole
  *  eligible roster, which is exactly the download migration 037 removed. */
 export async function getEventScopeRollup(input: {
   eventId: string
   childLevel: string
   allowedRoles?: string[] | null
+  /** Only people in this church, and only its own sub-churches. Leave out for the whole event. */
+  scope?: { level: string; id: string } | null
+  /** Adds a row with an empty church_id for people with no church at this level. */
+  includeUnassigned?: boolean
 }): Promise<ScopeRollupRow[]> {
   const { data, error } = await supabase.rpc('get_event_scope_rollup', {
     p_event_id: input.eventId,
     p_child_level: input.childLevel,
     p_allowed_roles: input.allowedRoles ?? null,
+    p_scope_level: input.scope?.level ?? null,
+    p_scope_church_id: input.scope?.id ?? null,
+    p_include_unassigned: !!input.includeUnassigned,
   })
   if (error) throw error
   return (data || []) as ScopeRollupRow[]

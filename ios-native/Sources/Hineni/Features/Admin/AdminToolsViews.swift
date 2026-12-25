@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -21,20 +22,20 @@ struct AuditLogView: View {
                 ForEach(entries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(entry.action.replacingOccurrences(of: ".", with: " ").replacingOccurrences(of: "_", with: " ").capitalized)
+                            Text(tr(entry.action.replacingOccurrences(of: ".", with: " ").replacingOccurrences(of: "_", with: " ").capitalized))
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(HineniFormatting.formatShortTime(entry.created_at))
+                            Text(tr(HineniFormatting.formatShortTime(entry.created_at)))
                                 .font(.caption2)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
                         if let actor = entry.actor_name {
-                            Text("By \(actor)")
+                            Text(tr("By \(actor)"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.mutedForeground)
                         }
                         if let target = entry.target_name {
-                            Text("Target: \(target)")
+                            Text(tr("Target: \(target)"))
                                 .font(.caption)
                                 .foregroundStyle(HineniTheme.brandPink)
                         }
@@ -43,7 +44,7 @@ struct AuditLogView: View {
                 }
             }
         }
-        .navigationTitle("Audit Log")
+        .navigationTitle(tr("Audit Log"))
         .task {
             isLoading = true
             entries = (try? await SupabaseClient.shared.listAuditLog(eventId: eventId)) ?? []
@@ -134,15 +135,15 @@ struct ReportsView: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(evt.name)
+                                    Text(tr(evt.name))
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(HineniTheme.foreground)
-                                    Text(HineniFormatting.formatTimeRange(startsAt: evt.starts_at, endsAt: evt.ends_at))
+                                    Text(tr(HineniFormatting.formatTimeRange(startsAt: evt.starts_at, endsAt: evt.ends_at)))
                                         .font(.caption)
                                         .foregroundStyle(HineniTheme.mutedForeground)
                                 }
                                 Spacer()
-                                Button("Export CSV") {
+                                Button(tr("Export CSV")) {
                                     applyPreset(.executiveFull)
                                     configuringEvent = evt
                                 }
@@ -155,13 +156,13 @@ struct ReportsView: View {
                         if expandedEventId == evt.id {
                             if let st = previewStats[evt.id] {
                                 HStack(spacing: 16) {
-                                    Text("Present: \(st.attended)")
+                                    Text(tr("Present: \(st.attended)"))
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(HineniTheme.present)
-                                    Text("Absent: \(st.absent)")
+                                    Text(tr("Absent: \(st.absent)"))
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(HineniTheme.absent)
-                                    Text("Expected: \(st.attended + st.absent)")
+                                    Text(tr("Expected: \(st.attended + st.absent)"))
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(HineniTheme.mutedForeground)
                                 }
@@ -175,32 +176,32 @@ struct ReportsView: View {
                 }
             }
         }
-        .searchable(text: $searchText, prompt: "Search events")
-        .navigationTitle("CSV Reports")
+        .searchable(text: $searchText, prompt: tr("Search events"))
+        .navigationTitle(tr("CSV Reports"))
         .sheet(item: $configuringEvent) { evt in
             NavigationStack {
                 Form {
-                    Section("Preset") {
-                        Picker("Preset", selection: $preset) {
+                    Section(tr("Preset")) {
+                        Picker(tr("Preset"), selection: $preset) {
                             ForEach(ReportPreset.allCases) { p in
-                                Text(p.rawValue).tag(p)
+                                Text(tr(p.rawValue)).tag(p)
                             }
                         }
                         .onChange(of: preset) { p in
                             applyPreset(p)
                         }
                     }
-                    Section("Filters") {
-                        Picker("Status", selection: $statusFilter) {
-                            ForEach(ReportStatusFilter.allCases) { s in Text(s.rawValue).tag(s) }
+                    Section(tr("Filters")) {
+                        Picker(tr("Status"), selection: $statusFilter) {
+                            ForEach(ReportStatusFilter.allCases) { s in Text(tr(s.rawValue)).tag(s) }
                         }
-                        Picker("Check-In Method", selection: $methodFilter) {
-                            ForEach(ReportMethodFilter.allCases) { m in Text(m.rawValue).tag(m) }
+                        Picker(tr("Check-In Method"), selection: $methodFilter) {
+                            ForEach(ReportMethodFilter.allCases) { m in Text(tr(m.rawValue)).tag(m) }
                         }
-                        Picker("GPS Verification", selection: $geoFilter) {
-                            ForEach(ReportGeoFilter.allCases) { g in Text(g.rawValue).tag(g) }
+                        Picker(tr("GPS Verification"), selection: $geoFilter) {
+                            ForEach(ReportGeoFilter.allCases) { g in Text(tr(g.rawValue)).tag(g) }
                         }
-                        TextField("Unit contains (optional)", text: $unitContains).nameKeyboard()
+                        TextField(tr("Unit contains (optional)"), text: $unitContains).nameKeyboard()
                     }
                     Section {
                         HineniPrimaryButton(title: "Generate & Share CSV", systemImage: "square.and.arrow.up", isLoading: isExporting) {
@@ -210,10 +211,10 @@ struct ReportsView: View {
                         .listRowBackground(Color.clear)
                     }
                 }
-                .navigationTitle(evt.name)
+                .navigationTitle(tr(evt.name))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { configuringEvent = nil }
+                        Button(tr("Cancel")) { configuringEvent = nil }
                     }
                 }
             }
@@ -224,10 +225,10 @@ struct ReportsView: View {
                     Image(systemName: "doc.text.fill")
                         .font(.system(size: 48))
                         .foregroundStyle(HineniTheme.brandPink)
-                    Text(file.url.lastPathComponent)
+                    Text(tr(file.url.lastPathComponent))
                         .font(.headline)
                     ShareLink(item: file.url) {
-                        Label("Share or Save CSV", systemImage: "square.and.arrow.up")
+                        Label(tr("Share or Save CSV"), systemImage: "square.and.arrow.up")
                             .fontWeight(.semibold)
                             .padding()
                             .frame(maxWidth: .infinity)
@@ -237,10 +238,10 @@ struct ReportsView: View {
                     }
                     .padding(.horizontal, 24)
                 }
-                .navigationTitle("Export Ready")
+                .navigationTitle(tr("Export Ready"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { exportedFile = nil }
+                        Button(tr("Done")) { exportedFile = nil }
                     }
                 }
             }
@@ -297,8 +298,15 @@ struct ReportsView: View {
         async let notesTask = SupabaseClient.shared.listAbsenceNotes(eventId: evt.id)
         async let riskTask = SupabaseClient.shared.getRiskyCheckIns(eventId: evt.id)
 
-        var recs = (try? await recsTask) ?? []
-        var profs = (try? await profTask) ?? []
+        var recs: [CheckinRecordRow]
+        var profs: [MemberProfileRow]
+        do {
+            (recs, profs) = try await (recsTask, profTask)
+        } catch {
+            // Half a report would list everyone as absent.
+            appState.showToast(error.userMessage, kind: .error)
+            return
+        }
         let notes = (try? await notesTask) ?? [:]
         let risky = (try? await riskTask) ?? []
 
@@ -363,15 +371,15 @@ struct MemberSearchView: View {
                         HStack(spacing: 12) {
                             AvatarInitialsView(name: member.fullName, imageURL: member.picture_url, size: 38)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(member.fullName).font(.subheadline.weight(.semibold))
-                                Text(member.primaryUnitName).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                                Text(tr(member.fullName)).font(.subheadline.weight(.semibold))
+                                Text(tr(member.primaryUnitName)).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                             }
                         }
                     }
                 }
             }
         }
-        .searchable(text: $query, prompt: "Search leaders by name or email")
+        .searchable(text: $query, prompt: tr("Search leaders by name or email"))
         .onChange(of: query) { q in
             Task {
                 guard q.trimmingCharacters(in: .whitespaces).count >= 2 else {
@@ -383,7 +391,7 @@ struct MemberSearchView: View {
                 isSearching = false
             }
         }
-        .navigationTitle("Members")
+        .navigationTitle(tr("Members"))
     }
 }
 
@@ -398,26 +406,26 @@ struct MemberDetailView: View {
                 HStack(spacing: 14) {
                     AvatarInitialsView(name: member.fullName, imageURL: member.picture_url, size: 54)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(member.fullName).font(.headline)
+                        Text(tr(member.fullName)).font(.headline)
                         if let email = member.email {
-                            Text(email).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                            Text(tr(email)).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                         }
                         if let phone = member.phone {
-                            Text(phone).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                            Text(tr(phone)).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                         }
                     }
                 }
             }
             if let stats {
-                Section("Attendance") {
-                    LabeledContent("Present", value: "\(stats.presentCount)")
-                    LabeledContent("Absent", value: "\(stats.absentCount)")
+                Section(tr("Attendance")) {
+                    LabeledContent(tr("Present"), value: "\(stats.presentCount)")
+                    LabeledContent(tr("Absent"), value: "\(stats.absentCount)")
                 }
             }
             if let roles = member.roles, !roles.isEmpty {
-                Section("Roles") {
+                Section(tr("Roles")) {
                     ForEach(roles, id: \.self) { r in
-                        Text(r).font(.subheadline)
+                        Text(tr(r)).font(.subheadline)
                     }
                 }
             }
@@ -425,7 +433,7 @@ struct MemberDetailView: View {
                 ClearFaceSection(memberId: member.id)
             }
         }
-        .navigationTitle(member.fullName)
+        .navigationTitle(tr(member.fullName))
         .task {
             stats = try? await SupabaseClient.shared.getAttendanceStats(graphMemberId: member.id)
         }
@@ -442,21 +450,21 @@ private struct ClearFaceSection: View {
 
     var body: some View {
         Section {
-            Button("Clear Saved Face", role: .destructive) { isConfirming = true }
+            Button(tr("Clear Saved Face"), role: .destructive) { isConfirming = true }
                 .disabled(isWorking || isDone)
-                .confirmationDialog("Clear this member's saved face?", isPresented: $isConfirming, titleVisibility: .visible) {
-                    Button("Clear Saved Face", role: .destructive) { Task { await clear() } }
+                .confirmationDialog(tr("Clear this member's saved face?"), isPresented: $isConfirming, titleVisibility: .visible) {
+                    Button(tr("Clear Saved Face"), role: .destructive) { Task { await clear() } }
                 }
             if isDone {
-                Text("Done. This member has no saved face now.").font(.caption).foregroundStyle(HineniTheme.present)
+                Text(tr("Done. This member has no saved face now.")).font(.caption).foregroundStyle(HineniTheme.present)
             }
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(.red)
+                Text(tr(problem)).font(.caption).foregroundStyle(.red)
             }
         } header: {
-            Text("Face check-in")
+            Text(tr("Face check-in"))
         } footer: {
-            Text("The member can then set up their face again.")
+            Text(tr("The member can then set up their face again."))
         }
     }
 
@@ -495,9 +503,9 @@ struct SpecialGroupsView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(group.name).font(.subheadline.weight(.semibold))
+                                Text(tr(group.name)).font(.subheadline.weight(.semibold))
                                 if let desc = group.description, !desc.isEmpty {
-                                    Text(desc).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
+                                    Text(tr(desc)).font(.caption).foregroundStyle(HineniTheme.mutedForeground)
                                 }
                             }
                             Spacer()
@@ -517,7 +525,7 @@ struct SpecialGroupsView: View {
                 }
             }
         }
-        .navigationTitle("Special Groups")
+        .navigationTitle(tr("Special Groups"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showCreate = true } label: {
@@ -525,13 +533,13 @@ struct SpecialGroupsView: View {
                 }
             }
         }
-        .alert("New Special Group", isPresented: $showCreate) {
-            TextField("Group name", text: $newName).nameKeyboard()
-            TextField("Description (optional)", text: $newDesc).submitLabel(.done)
-            Button("Create") {
+        .alert(tr("New Special Group"), isPresented: $showCreate) {
+            TextField(tr("Group name"), text: $newName).nameKeyboard()
+            TextField(tr("Description (optional)"), text: $newDesc).submitLabel(.done)
+            Button(tr("Create")) {
                 Task { await createGroup() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel"), role: .cancel) {}
         }
         .task { await load() }
     }
@@ -559,8 +567,8 @@ struct SpecialGroupDetailView: View {
 
     var body: some View {
         List {
-            Section("Add Leader") {
-                TextField("Search FLC directory…", text: $searchQuery).searchKeyboard()
+            Section(tr("Add Leader")) {
+                TextField(tr("Search FLC directory…"), text: $searchQuery).searchKeyboard()
                     .onChange(of: searchQuery) { q in
                         Task {
                             guard q.count >= 2 else { searchResults = []; return }
@@ -576,16 +584,16 @@ struct SpecialGroupDetailView: View {
                             members = (try? await SupabaseClient.shared.listSpecialGroupMembers(groupId: group.id)) ?? []
                         }
                     } label: {
-                        Label("Add \(m.displayName)", systemImage: "plus.circle")
+                        Label(tr("Add \(m.displayName)"), systemImage: "plus.circle")
                     }
                 }
             }
 
-            Section("Members (\(members.count))") {
+            Section(tr("Members (\(members.count))")) {
                 ForEach(members) { m in
                     HStack(spacing: 10) {
                         AvatarInitialsView(name: m.member_name ?? m.member_id, imageURL: m.picture_url, size: 32)
-                        Text(m.member_name ?? m.member_id)
+                        Text(tr(m.member_name ?? m.member_id))
                             .font(.subheadline)
                     }
                 }
@@ -599,7 +607,7 @@ struct SpecialGroupDetailView: View {
                 }
             }
         }
-        .navigationTitle(group.name)
+        .navigationTitle(tr(group.name))
         .task {
             members = (try? await SupabaseClient.shared.listSpecialGroupMembers(groupId: group.id)) ?? []
         }
@@ -619,9 +627,9 @@ struct SyncMembersView: View {
             VStack(spacing: 16) {
                 HineniCard {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Canonical Church Tree Sync")
+                        Text(tr("Canonical Church Tree Sync"))
                             .font(.headline)
-                        Text("Runs the server-side flc-tree-sync job to mirror the FL Admin Portal Neo4j hierarchy, members, and servant edges into Supabase canonical tables.")
+                        Text(tr("Runs the server-side flc-tree-sync job to mirror the FL Admin Portal Neo4j hierarchy, members, and servant edges into Supabase canonical tables."))
                             .font(.subheadline)
                             .foregroundStyle(HineniTheme.mutedForeground)
 
@@ -645,7 +653,7 @@ struct SyncMembersView: View {
             .padding(16)
         }
         .background(HineniTheme.background.ignoresSafeArea())
-        .navigationTitle("Sync Church Tree")
+        .navigationTitle(tr("Sync Church Tree"))
     }
 
     private func runSync() async {

@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 
 // MARK: - 1. Toggle Squash
@@ -41,7 +42,7 @@ struct SquashToggleStyle: ToggleStyle {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
-            .accessibilityValue(configuration.isOn ? "On" : "Off")
+            .accessibilityValue(tr(configuration.isOn ? "On" : "Off"))
         }
     }
 }
@@ -54,11 +55,11 @@ struct SquashToggle: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(tr(title))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HineniTheme.foreground)
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
+                    Text(tr(subtitle))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                 }
@@ -93,7 +94,7 @@ struct HoldToConfirmButton: View {
                 Image(systemName: systemImage)
                     .font(.subheadline.weight(.semibold))
             }
-            Text(isHolding ? (holdingTitle ?? title) : title)
+            Text(tr(isHolding ? (holdingTitle ?? title) : title))
                 .font(.subheadline.weight(.semibold))
         }
         .foregroundStyle(tint)
@@ -136,7 +137,7 @@ struct HoldToConfirmButton: View {
         )
         .onDisappear { cancelHold() }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Press and hold to confirm")
+        .accessibilityHint(tr("Press and hold to confirm"))
         .modifier(ActionErrorBelow(id: errorID))
     }
 
@@ -233,7 +234,7 @@ struct TabPillGlide<Item: Hashable>: View {
                         }
                     }
                 } label: {
-                    Text(title(item))
+                    Text(tr(title(item)))
                         .font(.caption.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -322,7 +323,7 @@ struct EventCardSkeletonView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Loading")
+        .accessibilityLabel(tr("Loading"))
     }
 }
 
@@ -387,17 +388,17 @@ struct ProgressMorphButton: View {
                                 Image(systemName: systemImage)
                                     .font(.body.weight(.semibold))
                             }
-                            Text(idleTitle)
+                            Text(tr(idleTitle))
                                 .font(.body.weight(.semibold))
                         case .loading:
                             ProgressView()
                                 .tint(.white)
-                            Text(loadingTitle)
+                            Text(tr(loadingTitle))
                                 .font(.subheadline.weight(.semibold))
                         case .success:
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.body.weight(.bold))
-                            Text(successTitle)
+                            Text(tr(successTitle))
                                 .font(.subheadline.weight(.bold))
                         }
                     }
@@ -475,7 +476,7 @@ struct SearchExpandBar: View {
                         Image(systemName: "magnifyingglass")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HineniTheme.brandPink)
-                        Text(collapsedLabel)
+                        Text(tr(collapsedLabel))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
@@ -492,7 +493,7 @@ struct SearchExpandBar: View {
                     Image(systemName: "magnifyingglass")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(HineniTheme.brandPink)
-                    TextField(placeholder, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField(tr(placeholder), text: $text).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($isFocused)
                         .font(.subheadline)
                         .submitLabel(.search)
@@ -516,7 +517,7 @@ struct SearchExpandBar: View {
                         .stroke(HineniTheme.brandPink.opacity(0.45), lineWidth: 1.2)
                 )
 
-                Button("Done") {
+                Button(tr("Done")) {
                     isFocused = false
                     if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.82)) {
@@ -723,7 +724,7 @@ struct LiquidHeartButton: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isActive ? "Remove favorite" : "Favorite")
+        .accessibilityLabel(tr(isActive ? "Remove favorite" : "Favorite"))
     }
 }
 #endif

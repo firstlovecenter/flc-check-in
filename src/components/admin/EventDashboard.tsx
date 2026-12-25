@@ -236,7 +236,7 @@ export default function EventDashboard({ eventId, capsOverride = null, eventHat 
 
   // Aggregate poll — the event creator watches closest, admins next, everyone
   // else at monitor cadence; hidden tabs drop to the background rate.
-  const isCreator = !!user?.userId && event?.created_by_id === user.userId
+  const isCreator = !!event?.created_by_id && [user?.userId, user?.graphMemberId].includes(event.created_by_id)
   const statsPollMs = !pageVisible
     ? BACKGROUND_DASHBOARD_POLL_MS
     : isCreator
@@ -402,7 +402,7 @@ export default function EventDashboard({ eventId, capsOverride = null, eventHat 
             {t('events.checkInNow')}
           </MagneticButton>
         )}
-        {viewerCaps.canManage && !scopeChurchName && event.status === 'ACTIVE' && event.allowed_check_in_methods?.includes('BIOMETRIC') && (
+        {isCreator && !scopeChurchName && event.status === 'ACTIVE' && event.allowed_check_in_methods?.includes('BIOMETRIC') && (
           <Link to={`/events/${event.id}/entrance`} className='btn-pill btn-secondary min-h-12 w-full text-center text-sm font-semibold no-underline'>
             {t('face.entrance.open')}
           </Link>
@@ -514,6 +514,8 @@ export default function EventDashboard({ eventId, capsOverride = null, eventHat 
             eventId={event.id}
             childLevel={childScopeLevel(activeScopeLevel)}
             allowedRoles={event.scope_level === 'special_group' ? null : (event.allowed_roles || null)}
+            scope={scopeFilter ? { level: activeScopeLevel, id: activeScopeChurchId } : null}
+            attended={dashboardStats?.attended}
             fullListTo={childCountLink}
           />
         )}

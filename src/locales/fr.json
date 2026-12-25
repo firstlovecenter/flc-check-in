@@ -1259,7 +1259,8 @@
     "noEligible": "Aucun membre éligible dans ce périmètre.",
     "present": "Présent",
     "absent": "Absent",
-    "viewLevel": "Voir {{level}}"
+    "viewLevel": "Voir {{level}}",
+    "inSeveral": "Certaines personnes appartiennent à plusieurs de ces églises et sont comptées dans chacune : la somme peut dépasser le total."
   },
   "fields": {
     "attendanceTapHint": "Appuyez pour saisir un nombre",
@@ -1282,6 +1283,7 @@
     "scan": {
       "loading": "Préparation de la caméra…",
       "look": "Regardez droit vers la caméra",
+      "next": "Personne suivante, s’il vous plaît",
       "one_person": "Une seule personne à la fois, s’il vous plaît",
       "closer": "Approchez-vous un peu",
       "light": "Il fait trop sombre. Placez-vous face à une lumière",
@@ -1293,6 +1295,7 @@
       "cameraBlocked": "La caméra est bloquée. Autorisez-la dans vos réglages, puis réessayez",
       "cameraMissing": "La caméra n’est pas disponible. Fermez les autres applis qui l’utilisent, puis réessayez",
       "loadFailed": "Le scan du visage n’a pas pu démarrer. Vérifiez votre connexion et réessayez",
+      "switchCamera": "Changer de caméra",
       "retry": "Réessayer"
     },
     "needsInternet": "Le pointage par visage nécessite une connexion internet.",
@@ -1313,7 +1316,7 @@
     "entrance": {
       "open": "Pointer les personnes par visage",
       "title": "Pointage par visage",
-      "hint": "Laissez cet écran ouvert à l’entrée. Chaque personne regarde la caméra, puis tourne la tête quand on le lui demande.",
+      "hint": "Laissez cet écran ouvert à l’entrée ou présentez-le à chaque personne. Il suffit de regarder la caméra.",
       "welcome": "Bienvenue, {{name}}",
       "already": "{{name}} a déjà pointé",
       "noMatch": "Visage non reconnu. Réessayez ou pointez autrement"
@@ -1332,7 +1335,7 @@
       "alreadySet": "Votre visage est déjà enregistré. Demandez à un administrateur de l’effacer avant de scanner à nouveau.",
       "locked": "Trop de tentatives. Attendez 5 minutes ou utilisez une autre méthode.",
       "tabletAway": "Cet appareil est hors de la zone de la réunion.",
-      "notManager": "Seule une personne qui gère cet événement peut pointer les autres.",
+      "notManager": "Seule la personne qui a créé cet événement peut pointer les autres par visage.",
       "ownFace": "Vous ne pouvez pas effacer votre propre visage. Demandez à un autre administrateur.",
       "notYourMember": "Vous ne pouvez effacer que les visages des personnes des églises que vous administrez.",
       "noSavedFace": "Ce membre n’a pas de visage enregistré."

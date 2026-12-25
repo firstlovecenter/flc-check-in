@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -131,7 +132,7 @@ struct EventsBrowserView: View {
                                                     }
                                                 } label: {
                                                     HStack(spacing: 6) {
-                                                        Text("View more (\(hiddenCount) more)")
+                                                        Text(tr("View more (\(hiddenCount) more)"))
                                                         Image(systemName: "chevron.down")
                                                             .font(.caption.weight(.bold))
                                                     }
@@ -154,7 +155,7 @@ struct EventsBrowserView: View {
                                                     }
                                                 } label: {
                                                     HStack(spacing: 6) {
-                                                        Text("Show top 5")
+                                                        Text(tr("Show top 5"))
                                                         Image(systemName: "chevron.up")
                                                             .font(.caption.weight(.bold))
                                                     }
@@ -178,7 +179,7 @@ struct EventsBrowserView: View {
             .coordinateSpace(name: "hineniScrollSpace")
             .background(HineniTheme.background.ignoresSafeArea())
         }
-        .navigationTitle("Events")
+        .navigationTitle(tr("Events"))
         .refreshable {
             await load()
         }
@@ -208,7 +209,7 @@ struct EventsBrowserView: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(tone)
                 }
-                Text(title.uppercased())
+                Text(tr(title.uppercased()))
                     .font(.caption.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(HineniTheme.mutedForeground)

@@ -1253,7 +1253,8 @@
     "noEligible": "Sin miembros elegibles en este alcance.",
     "present": "Presente",
     "absent": "Ausente",
-    "viewLevel": "Ver {{level}}"
+    "viewLevel": "Ver {{level}}",
+    "inSeveral": "Algunas personas pertenecen a más de una de estas iglesias y se cuentan en cada una, así que la suma puede superar el total."
   },
   "fields": {
     "attendanceTapHint": "Toca para escribir un número",
@@ -1276,6 +1277,7 @@
     "scan": {
       "loading": "Preparando la cámara…",
       "look": "Mira de frente a la cámara",
+      "next": "Siguiente persona, por favor",
       "one_person": "De uno en uno, por favor",
       "closer": "Acércate un poco más",
       "light": "Está muy oscuro. Ponte de cara a una luz",
@@ -1287,6 +1289,7 @@
       "cameraBlocked": "La cámara está bloqueada. Permítela en los ajustes e inténtalo de nuevo",
       "cameraMissing": "La cámara no está disponible. Cierra otras apps que la usen e inténtalo de nuevo",
       "loadFailed": "No se pudo iniciar el escaneo facial. Revisa tu conexión e inténtalo de nuevo",
+      "switchCamera": "Cambiar de cámara",
       "retry": "Intentar de nuevo"
     },
     "needsInternet": "El registro facial necesita conexión a internet.",
@@ -1307,7 +1310,7 @@
     "entrance": {
       "open": "Registrar personas por su cara",
       "title": "Registro facial",
-      "hint": "Deja esta pantalla abierta en la entrada. Cada persona mira a la cámara y gira la cabeza cuando se le pide.",
+      "hint": "Deja esta pantalla abierta en la entrada o acércala a cada persona. Solo tienen que mirar a la cámara.",
       "welcome": "Te damos la bienvenida, {{name}}",
       "already": "{{name}} ya está en la lista",
       "noMatch": "No te reconocemos. Inténtalo de nuevo o usa otra forma de registrarte"
@@ -1326,7 +1329,7 @@
       "alreadySet": "Tu cara ya está configurada. Pide a un administrador que la borre antes de escanear de nuevo.",
       "locked": "Demasiados intentos. Espera 5 minutos o usa otro método.",
       "tabletAway": "Este dispositivo está fuera del área de la reunión.",
-      "notManager": "Solo quien administra este evento puede registrar a otras personas.",
+      "notManager": "Solo quien creó este evento puede registrar a otras personas por su cara.",
       "ownFace": "No puedes borrar tu propia cara. Pídeselo a otro administrador.",
       "notYourMember": "Solo puedes borrar caras de personas de las iglesias que administras.",
       "noSavedFace": "Este miembro no tiene una cara guardada."

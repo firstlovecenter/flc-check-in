@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -101,47 +102,47 @@ struct CreateEventView: View {
             Form {
                 ScreenError(errorMessage, inSection: true)
 
-                Section("Event Details") {
-                    TextField("Event name", text: $name).nameKeyboard()
-                    TextField("Event type (optional)", text: $eventType).nameKeyboard()
-                    TextField("Venue name", text: $venueName).nameKeyboard()
+                Section(tr("Event Details")) {
+                    TextField(tr("Event name"), text: $name).nameKeyboard()
+                    TextField(tr("Event type (optional)"), text: $eventType).nameKeyboard()
+                    TextField(tr("Venue name"), text: $venueName).nameKeyboard()
                     if isSuperAdmin {
-                        Toggle("Show on Public QR Display", isOn: $isPublic)
+                        Toggle(tr("Show on Public QR Display"), isOn: $isPublic)
                             .toggleStyle(SquashToggleStyle())
                     }
                 }
 
-                Section("Schedule") {
-                    DatePicker("Starts", selection: $startsAt)
-                    Picker("Duration", selection: $durationPreset) {
+                Section(tr("Schedule")) {
+                    DatePicker(tr("Starts"), selection: $startsAt)
+                    Picker(tr("Duration"), selection: $durationPreset) {
                         ForEach(DurationPreset.allCases) { p in
-                            Text(p.rawValue).tag(p)
+                            Text(tr(p.rawValue)).tag(p)
                         }
                     }
                     .pickerStyle(.segmented)
 
                     if durationPreset == .custom {
-                        Stepper("Duration: \(customMinutes) min", value: $customMinutes, in: 15...1440, step: 15)
+                        Stepper(tr("Duration: \(customMinutes) min"), value: $customMinutes, in: 15...1440, step: 15)
                     }
 
-                    LabeledContent("Ends", value: HineniFormatting.formatShortTime(HineniDateParser.toISOString(endsAt)))
-                    Stepper("Grace period: \(gracePeriodMin) min", value: $gracePeriodMin, in: 0...120, step: 5)
+                    LabeledContent(tr("Ends"), value: HineniFormatting.formatShortTime(HineniDateParser.toISOString(endsAt)))
+                    Stepper(tr("Grace period: \(gracePeriodMin) min"), value: $gracePeriodMin, in: 0...120, step: 5)
                 }
 
-                Section("Recurrence") {
-                    Picker("Repeat", selection: $recurrence) {
+                Section(tr("Recurrence")) {
+                    Picker(tr("Repeat"), selection: $recurrence) {
                         ForEach(RecurrencePattern.allCases) { pattern in
-                            Text(pattern.rawValue).tag(pattern)
+                            Text(tr(pattern.rawValue)).tag(pattern)
                         }
                     }
                     if recurrence != .none {
-                        Stepper("Occurrences: \(recurrenceCount)", value: $recurrenceCount, in: 2...12)
+                        Stepper(tr("Occurrences: \(recurrenceCount)"), value: $recurrenceCount, in: 2...12)
                     }
                 }
 
-                Section("Target Scope") {
+                Section(tr("Target Scope")) {
                     if isSuperAdmin {
-                        Toggle("Target Special Group", isOn: $useSpecialGroup)
+                        Toggle(tr("Target Special Group"), isOn: $useSpecialGroup)
                             .toggleStyle(SquashToggleStyle())
                             .onChange(of: useSpecialGroup) { isGroup in
                                 isPublic = !isGroup
@@ -150,7 +151,7 @@ struct CreateEventView: View {
 
                         if useSpecialGroup {
                             if specialGroups.isEmpty {
-                                Text("No special groups created yet.")
+                                Text(tr("No special groups created yet."))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             } else {
@@ -162,9 +163,9 @@ struct CreateEventView: View {
                                     } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 2) {
-                                                Text(g.name).foregroundStyle(HineniTheme.foreground)
+                                                Text(tr(g.name)).foregroundStyle(HineniTheme.foreground)
                                                 if let count = g.member_count {
-                                                    Text("\(count) member(s)")
+                                                    Text(tr("\(count) member(s)"))
                                                         .font(.caption)
                                                         .foregroundStyle(HineniTheme.mutedForeground)
                                                 }
@@ -177,7 +178,7 @@ struct CreateEventView: View {
                                 }
                             }
                         } else {
-                            TextField("Search any church…", text: $churchQuery).searchKeyboard()
+                            TextField(tr("Search any church…"), text: $churchQuery).searchKeyboard()
                                 .onChange(of: churchQuery) { q in
                                     Task { await searchChurches(q) }
                                 }
@@ -186,9 +187,9 @@ struct CreateEventView: View {
                                     addScope(EventScopeRef(level: ch.level.rawValue, id: ch.id, name: ch.name))
                                 } label: {
                                     HStack {
-                                        Text(ch.name)
+                                        Text(tr(ch.name))
                                         Spacer()
-                                        Text(ch.level.displayName)
+                                        Text(tr(ch.level.displayName))
                                             .font(.caption)
                                             .foregroundStyle(HineniTheme.mutedForeground)
                                     }
@@ -208,9 +209,9 @@ struct CreateEventView: View {
                         }
                     } else {
                         if creatorScopes.count > 1 {
-                            Picker("Your Admin Scope", selection: $selectedAdminScope) {
+                            Picker(tr("Your Admin Scope"), selection: $selectedAdminScope) {
                                 ForEach(creatorScopes, id: \.id) { scope in
-                                    Text("\(scope.name ?? scope.id) (\(ScopeLevel(rawValue: scope.level)?.displayName ?? scope.level))")
+                                    Text(tr("\(scope.name ?? scope.id) (\(ScopeLevel(rawValue: scope.level)?.displayName ?? scope.level))"))
                                         .tag(EventScopeRef?.some(scope))
                                 }
                             }
@@ -220,20 +221,20 @@ struct CreateEventView: View {
                                 }
                             }
                         } else if let only = selectedAdminScope {
-                            LabeledContent("Your Scope", value: "\(only.name ?? only.id) (\(ScopeLevel(rawValue: only.level)?.displayName ?? only.level))")
+                            LabeledContent(tr("Your Scope"), value: "\(only.name ?? only.id) (\(ScopeLevel(rawValue: only.level)?.displayName ?? only.level))")
                         }
 
                         if loadingTargetScopes {
                             HStack(spacing: 8) {
                                 ProgressView().tint(HineniTheme.brandPink)
-                                Text("Loading sub-churches…")
+                                Text(tr("Loading sub-churches…"))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             }
                         } else if targetScopeOptions.count > 1 {
-                            Picker("Target Church", selection: $selectedTargetScope) {
+                            Picker(tr("Target Church"), selection: $selectedTargetScope) {
                                 ForEach(targetScopeOptions, id: \.id) { opt in
-                                    Text("\(opt.name ?? opt.id) · \(ScopeLevel(rawValue: opt.level)?.displayName ?? opt.level)")
+                                    Text(tr("\(opt.name ?? opt.id) · \(ScopeLevel(rawValue: opt.level)?.displayName ?? opt.level)"))
                                         .tag(EventScopeRef?.some(opt))
                                 }
                             }
@@ -245,7 +246,7 @@ struct CreateEventView: View {
                 }
 
                 if !availableRoleOptions.isEmpty && !(isSuperAdmin && useSpecialGroup) {
-                    Section("Allowed Roles") {
+                    Section(tr("Allowed Roles")) {
                         ForEach(availableRoleOptions, id: \.self) { role in
                             let checked = allowedRoles.contains(role)
                             Button {
@@ -253,7 +254,7 @@ struct CreateEventView: View {
                                 else { allowedRoles.insert(role) }
                             } label: {
                                 HStack {
-                                    Text(role)
+                                    Text(tr(role))
                                         .foregroundStyle(HineniTheme.foreground)
                                     Spacer()
                                     Image(systemName: checked ? "checkmark.square.fill" : "square")
@@ -264,28 +265,28 @@ struct CreateEventView: View {
                     }
                 }
 
-                Section("Check-In Methods") {
-                    Toggle("Rotating QR Code", isOn: $allowQR)
+                Section(tr("Check-In Methods")) {
+                    Toggle(tr("Rotating QR Code"), isOn: $allowQR)
                         .toggleStyle(SquashToggleStyle())
-                    Toggle("Rotating 6-Digit PIN", isOn: $allowPIN)
+                    Toggle(tr("Rotating 6-Digit PIN"), isOn: $allowPIN)
                         .toggleStyle(SquashToggleStyle())
-                    Toggle("Biometric (Face Recognition)", isOn: $allowBiometric)
+                    Toggle(tr("Biometric (Face Recognition)"), isOn: $allowBiometric)
                         .toggleStyle(SquashToggleStyle())
-                    Toggle("Manual Check-In (Admin)", isOn: $allowManual)
+                    Toggle(tr("Manual Check-In (Admin)"), isOn: $allowManual)
                         .toggleStyle(SquashToggleStyle())
                     if allowBiometric {
-                        Text("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance.")
+                        Text(tr("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance."))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
                     if allowPIN {
-                        Text("The PIN is created automatically and changes every 15 seconds.")
+                        Text(tr("The PIN is created automatically and changes every 15 seconds."))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
                 }
 
-                Section("Venue Geofence") {
+                Section(tr("Venue Geofence")) {
                     SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
                         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
 
@@ -296,9 +297,9 @@ struct CreateEventView: View {
                             Image(systemName: "map.fill")
                                 .foregroundStyle(HineniTheme.brandPink)
                             VStack(alignment: .leading) {
-                                Text(geofenceSummary)
+                                Text(tr(geofenceSummary))
                                     .foregroundStyle(HineniTheme.foreground)
-                                Text("Tap to set venue location & boundary on Map")
+                                Text(tr("Tap to set venue location & boundary on Map"))
                                     .font(.caption)
                                     .foregroundStyle(HineniTheme.mutedForeground)
                             }
@@ -309,34 +310,12 @@ struct CreateEventView: View {
                         }
                     }
                 }
-
-                Section {
-                    if let progressMessage {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(HineniTheme.brandPink)
-                            Text(progressMessage)
-                                .font(.caption)
-                                .foregroundStyle(HineniTheme.mutedForeground)
-                        }
-                    }
-                    ProgressMorphButton(
-                        state: submitSuccess ? .success : (isSubmitting ? .loading : .idle),
-                        idleTitle: recurrence == .none ? "Create Event" : "Create \(recurrenceCount)-Event Series",
-                        loadingTitle: progressMessage ?? "Creating Event…",
-                        successTitle: "Event Created",
-                        systemImage: "checkmark.circle.fill",
-                        isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || (!allowQR && !allowPIN && !allowBiometric && !allowManual)
-                    ) {
-                        Task { await submit() }
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
             }
-            .navigationTitle("Create Event")
+            .safeAreaInset(edge: .bottom, spacing: 0) { createBar }
+            .navigationTitle(tr("Create Event"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
             }
             .sheet(isPresented: $showMapPicker) {
@@ -348,6 +327,48 @@ struct CreateEventView: View {
                 await loadInitialData()
             }
         }
+    }
+
+    /// The first thing still to be filled in, or nil when the event can be created.
+    private var missing: String? {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Add an event name." }
+        let useGroups = isSuperAdmin && useSpecialGroup
+        if useGroups {
+            if !specialGroups.contains(where: { selectedGroupIds.contains($0.id) }) { return "Choose a special group." }
+        } else if isSuperAdmin ? selectedScopes.isEmpty : (selectedTargetScope ?? selectedAdminScope) == nil {
+            return "Choose who the event is for."
+        }
+        if !useGroups && !availableRoleOptions.isEmpty && allowedRoles.isDisjoint(with: availableRoleOptions) {
+            return loadingTargetScopes ? "Loading your churches…" : "Choose at least one role."
+        }
+        if !allowQR && !allowPIN && !allowBiometric && !allowManual { return "Choose a check-in method." }
+        if case .polygon(let corners) = geofence, corners.count < 3 { return "The venue boundary needs at least 3 points." }
+        return nil
+    }
+
+    /// Stays in view while the form scrolls. Grey until everything needed is filled in.
+    private var createBar: some View {
+        VStack(spacing: 6) {
+            if let missing {
+                Text(tr(missing))
+                    .font(.caption)
+                    .foregroundStyle(HineniTheme.mutedForeground)
+            }
+            ProgressMorphButton(
+                state: submitSuccess ? .success : (isSubmitting ? .loading : .idle),
+                idleTitle: recurrence == .none ? "Create Event" : "Create \(recurrenceCount)-Event Series",
+                loadingTitle: progressMessage ?? "Creating Event…",
+                successTitle: "Event Created",
+                systemImage: "checkmark.circle.fill",
+                tint: missing == nil ? HineniTheme.brandPink : HineniTheme.mutedForeground,
+                isDisabled: missing != nil
+            ) {
+                Task { await submit() }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
     }
 
     private var geofenceSummary: String {
@@ -445,7 +466,7 @@ struct CreateEventView: View {
     }
 
     private func submit() async {
-        guard let user = appState.currentUser else { return }
+        guard let user = appState.currentUser, missing == nil, !isSubmitting, !submitSuccess else { return }
         errorMessage = nil
         isSubmitting = true
         progressMessage = nil
@@ -618,8 +639,8 @@ struct EventEditView: View {
             Form {
                 ScreenError(errorMessage, inSection: true)
 
-                Section("Status Controls") {
-                    LabeledContent("Status", value: event.status.rawValue)
+                Section(tr("Status Controls")) {
+                    LabeledContent(tr("Status"), value: event.status.rawValue)
                     HStack(spacing: 10) {
                         if event.status == .ACTIVE {
                             HineniSecondaryButton(title: "Pause", systemImage: "pause.fill", foreground: HineniTheme.warning) {
@@ -639,8 +660,8 @@ struct EventEditView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 }
 
-                Section("Eligible Attendees") {
-                    Text("Re-probe the FLC member graph to add newly appointed leaders to this event's roster.")
+                Section(tr("Eligible Attendees")) {
+                    Text(tr("Re-probe the FLC member graph to add newly appointed leaders to this event's roster."))
                         .font(.caption)
                         .foregroundStyle(HineniTheme.mutedForeground)
                     HineniSecondaryButton(
@@ -654,19 +675,19 @@ struct EventEditView: View {
                     }
                 }
 
-                Section("Event Details") {
-                    TextField("Name", text: $name).nameKeyboard()
-                    TextField("Venue", text: $venueName).nameKeyboard()
-                    Toggle("Show on Public QR Display", isOn: $isPublic)
+                Section(tr("Event Details")) {
+                    TextField(tr("Name"), text: $name).nameKeyboard()
+                    TextField(tr("Venue"), text: $venueName).nameKeyboard()
+                    Toggle(tr("Show on Public QR Display"), isOn: $isPublic)
                         .toggleStyle(SquashToggleStyle())
                 }
 
-                Section("Schedule") {
-                    DatePicker("Starts", selection: $startsAt)
-                    DatePicker("Ends", selection: $endsAt)
+                Section(tr("Schedule")) {
+                    DatePicker(tr("Starts"), selection: $startsAt)
+                    DatePicker(tr("Ends"), selection: $endsAt)
                     HStack(spacing: 8) {
                         ForEach([30, 60, 120], id: \.self) { mins in
-                            Button("\(mins)m") {
+                            Button(tr("\(mins)m")) {
                                 endsAt = startsAt.addingTimeInterval(Double(mins * 60))
                             }
                             .buttonStyle(.bordered)
@@ -682,7 +703,7 @@ struct EventEditView: View {
                             if on { methods.remove(m) } else { methods.insert(m) }
                         } label: {
                             HStack {
-                                Text(m.label).foregroundStyle(HineniTheme.foreground)
+                                Text(tr(m.label)).foregroundStyle(HineniTheme.foreground)
                                 Spacer()
                                 Image(systemName: on ? "checkmark.square.fill" : "square")
                                     .foregroundStyle(on ? HineniTheme.brandPink : HineniTheme.mutedForeground)
@@ -691,32 +712,32 @@ struct EventEditView: View {
                         .disabled(isActiveLocked || event.status == .ENDED)
                     }
                     if methods.contains(.BIOMETRIC) {
-                        Text("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance.")
+                        Text(tr("Biometric matches each person's face to the one saved on their profile, plus location. They can use their own phone, or your device at the entrance."))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
                     if methods.contains(.PIN) {
-                        Text("The PIN is created automatically and changes every 15 seconds.")
+                        Text(tr("The PIN is created automatically and changes every 15 seconds."))
                             .font(.caption)
                             .foregroundStyle(HineniTheme.mutedForeground)
                     }
                 } header: {
-                    Text("Check-In Methods")
+                    Text(tr("Check-In Methods"))
                 } footer: {
                     if isActiveLocked {
-                        Text("Pause the event to change check-in methods, allowed roles, or geofence.")
+                        Text(tr("Pause the event to change check-in methods, allowed roles, or geofence."))
                     }
                 }
 
                 if !availableRoleOptions.isEmpty {
-                    Section("Allowed Roles") {
+                    Section(tr("Allowed Roles")) {
                         ForEach(availableRoleOptions, id: \.self) { r in
                             let on = roles.contains(r)
                             Button {
                                 if on { roles.remove(r) } else { roles.insert(r) }
                             } label: {
                                 HStack {
-                                    Text(r).foregroundStyle(HineniTheme.foreground)
+                                    Text(tr(r)).foregroundStyle(HineniTheme.foreground)
                                     Spacer()
                                     Image(systemName: on ? "checkmark.square.fill" : "square")
                                         .foregroundStyle(on ? HineniTheme.brandPink : HineniTheme.mutedForeground)
@@ -727,12 +748,12 @@ struct EventEditView: View {
                     }
                 }
 
-                Section("Geofence") {
+                Section(tr("Geofence")) {
                     if !isActiveLocked && event.status != .ENDED {
                         SavedLocationsQuickStrip(geofence: $geofence, venueName: $venueName)
                             .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                     }
-                    Button("Edit Venue Geofence on Map") {
+                    Button(tr("Edit Venue Geofence on Map")) {
                         showMapPicker = true
                     }
                     .disabled(isActiveLocked || event.status == .ENDED)
@@ -752,10 +773,10 @@ struct EventEditView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .navigationTitle("Edit Event")
+            .navigationTitle(tr("Edit Event"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
             }
             .sheet(isPresented: $showMapPicker) {
@@ -877,7 +898,7 @@ private struct SavedLocationsQuickStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("SAVED LOCATIONS")
+            Text(tr("SAVED LOCATIONS"))
                 .font(.caption2.weight(.bold))
                 .tracking(0.8)
                 .foregroundStyle(HineniTheme.mutedForeground)
@@ -894,7 +915,7 @@ private struct SavedLocationsQuickStrip: View {
                             HStack(spacing: 5) {
                                 Image(systemName: venue.isPolygon ? "hexagon.fill" : "circle.inset.filled")
                                     .font(.caption2)
-                                Text(venue.name)
+                                Text(tr(venue.name))
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
                             }

@@ -47,6 +47,9 @@ struct ToastMessage: Equatable, Identifiable {
 #if canImport(Combine)
 @MainActor
 final class AppState: ObservableObject {
+    /// Language, appearance, sign-in and sign-out are on the profile. In FLC One they are in its account sheet.
+    static let hasOwnSettings = true
+
     @Published var currentUser: AppUser?
     @Published var availableHats: [RoleScope] = []
     @Published var activeHat: RoleScope?

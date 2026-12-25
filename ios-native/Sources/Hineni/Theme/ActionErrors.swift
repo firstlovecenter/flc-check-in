@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 
 /// Shows an error beside the button that caused it. Buttons in Theme note when they are tapped;
@@ -122,7 +123,7 @@ struct ErrorButton<Label: View>: View {
 
 extension ErrorButton where Label == Text {
     init(_ title: String, action: @escaping () -> Void) {
-        self.init(action: action) { Text(title) }
+        self.init(action: action) { Text(tr(title)) }
     }
 }
 #endif

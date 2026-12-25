@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import AppLanguage
 import SwiftUI
 import HineniCore
 
@@ -14,14 +15,14 @@ struct MainTabView: View {
         TabView {
             HomeView()
                 .tabItem {
-                    Label("Home", systemImage: "house.fill")
+                    Label(tr("Home"), systemImage: "house.fill")
                 }
 
             NavigationStack {
                 EventsBrowserView()
             }
             .tabItem {
-                Label("Events", systemImage: "calendar")
+                Label(tr("Events"), systemImage: "calendar")
             }
 
             if showAdminTab {
@@ -29,7 +30,7 @@ struct MainTabView: View {
                     AdminHubView()
                 }
                 .tabItem {
-                    Label("Admin", systemImage: "shield.lefthalf.filled")
+                    Label(tr("Admin"), systemImage: "shield.lefthalf.filled")
                 }
             }
 
@@ -37,7 +38,7 @@ struct MainTabView: View {
                 ProfileView()
             }
             .tabItem {
-                Label("Profile", systemImage: "person.crop.circle")
+                Label(tr("Profile"), systemImage: "person.crop.circle")
             }
         }
         .tint(HineniTheme.brandPink)
