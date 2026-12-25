@@ -40,7 +40,7 @@ import { checkInReasonText as reasonText } from '../utils/checkInReasons'
 
 // Submission failures that are about the DEVICE or ACCOUNT, not the attempt —
 // these get the hard error screen (with Logout) instead of an inline retry.
-const HARD_FAILURE_REASONS = new Set(['device_already_used'])
+const HARD_FAILURE_REASONS = new Set(['device_already_used', 'phone_not_yours', 'phone_of_other'])
 const IDENTITY_RETRY_MS = 15_000
 
 export default function CheckInFormScreen() {

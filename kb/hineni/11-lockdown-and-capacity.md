@@ -37,6 +37,9 @@ FLC One iOS 1.4.0 or FLC One Android 1.5.0. Older versions keep every other meth
 (Hineni 1.4.0, FLC One iOS 1.5.0, FLC One Android 1.6.0). Older native apps keep working, but reload lists of more
 than 1,000 people without end.
 
+`20261225074854_one_phone_per_person` works with older apps too, but they show no proper reason when a phone is refused,
+and their id is lost on a reinstall. Hineni 1.5.0, FLC One iOS 1.6.0 and FLC One Android 1.7.0 fix both.
+
 ## Large events
 
 Measured on a 4-core test machine with 15 database connections, a 5,000-person roster and

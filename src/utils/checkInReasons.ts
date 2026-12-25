@@ -31,6 +31,11 @@ export function checkInReasonText(result): string {
       return result.claimed_by_name
         ? i18n.t('checkin.reasons.deviceUsedBy', { name: result.claimed_by_name })
         : i18n.t('checkin.reasons.deviceAlreadyUsed')
+    case 'phone_not_yours':      return i18n.t('phoneLock.notYours')
+    case 'phone_of_other':       return result.claimed_by_name
+                                   ? i18n.t('phoneLock.ofOther', { name: result.claimed_by_name })
+                                   : i18n.t('phoneLock.ofOtherGeneric')
+    case 'phone_unknown':        return i18n.t('phoneLock.unknown')
     case 'identity_required':    return i18n.t('checkin.reasons.identityRequired')
     case 'identity_mismatch':    return i18n.t('checkin.reasons.identityMismatch')
     case 'already_checked_in':   return i18n.t('checkin.reasons.alreadyCheckedIn')

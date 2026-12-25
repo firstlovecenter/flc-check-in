@@ -47,6 +47,20 @@ of `20261224194938_biometric_checkin`. Works in the native apps and in a browser
   `face_delete` enforces this and writes `face.clear` to the audit log.
 - Camera page for the native apps: `npm run build:face` → `dist-face/`, shown in a web view.
 
+## One phone per person (`20261225074854_one_phone_per_person`)
+
+- The first successful check-in on someone's own phone ties the two together (`member_devices`). After that no other
+  phone can check them in, and that phone can check in nobody else: `phone_not_yours`, `phone_of_other`.
+- An admin releases the phone from the member's page (`device_release`, audit `device.release`), for the same people
+  whose face they may clear, and not for themselves unless they are a denomination admin.
+- Not affected: manual check-in and the entrance face scan, so someone without a phone still gets in.
+- Moving from the website to an app needs no admin. Moving back, or between the Hineni app and FLC One, does: an
+  app can't see the other app's id, so the server takes them for two phones.
+- The id: `app:` + the phone's own id in the apps (survives a reinstall; on Android it changes with the signing key),
+  a bare hash on the website. Safari wipes a site's storage after a week, so `api/device-id.js` keeps the hash in a cookie.
+  Clearing cookies, a private window or another browser counts as another phone.
+- The app reports its own id, so a modified app could lie. This stops sharing a login, not a skilled attacker.
+
 ## Fingerprint or face unlock for sign-in
 
 Separate from check-in, and only in the native apps. The phone keeps the email and password behind its own

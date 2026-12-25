@@ -19,10 +19,8 @@ let pending: Promise<string> | null = null
  *  Hardware/browser signals alone are identical on same-model phones running
  *  the same software, so two genuine leaders could hash to one fingerprint and
  *  the second be told "device already used" at the door. A per-install random
- *  value makes every install unique. Trade-off, chosen deliberately: clearing
- *  the site's data now yields a new fingerprint (a determined user could use
- *  that to check in someone else) — wrongly blocking real attendees was judged
- *  the worse failure. The native app additionally folds in the OS device ID. */
+ *  value makes every install unique. A cookie (api/device-id.js) brings the id
+ *  back when only this storage was cleared; the native app uses the OS id. */
 export function getInstallId(): string {
   try {
     const existing = localStorage.getItem(INSTALL_KEY)
@@ -95,13 +93,8 @@ async function mediaDeviceSignal(): Promise<string> {
   }
 }
 
-// In the native (Capacitor) app, fold in the OS-level per-install identifier
-// (ANDROID_ID / iOS identifierForVendor). Two units of the same device model
-// running the identical WebView can otherwise produce near-identical signals
-// (canvas/WebGL/screen/CPU all match) and collide — surfacing as false
-// "device shared across members" risk flags. The native ID is collision-proof
-// and needs no permissions. Returns '' on the web so the browser fingerprint
-// formula (and therefore existing persisted fingerprints) is unchanged.
+// In the native (Capacitor) app, the OS-level identifier (ANDROID_ID / iOS identifierForVendor). It is unique to the
+// phone and needs no permission. Returns '' on the web.
 async function nativeDeviceIdSignal(): Promise<string> {
   let isNative = false
   try {
@@ -112,8 +105,7 @@ async function nativeDeviceIdSignal(): Promise<string> {
     const { identifier } = await Device.getId()
     return identifier ? `nativeId:${identifier}` : ''
   } catch (err) {
-    // On native this silently degrades to the web formula AND the result is
-    // frozen in localStorage — surface it so degraded installs are diagnosable.
+    // On native this degrades to the web formula — surface it so such installs are diagnosable.
     if (isNative) console.warn('[fingerprint] native device ID unavailable, using web formula:', err)
     return ''
   }
@@ -132,10 +124,9 @@ async function sha256hex(input: string): Promise<string> {
 async function computeStrictFingerprint(visitorId: string): Promise<string> {
   const nav = navigator
   const scr = screen
-  const [canvas, media, nativeId] = await Promise.all([
+  const [canvas, media] = await Promise.all([
     Promise.resolve(canvasSignal()),
     mediaDeviceSignal(),
-    nativeDeviceIdSignal(),
   ])
   const signals = [
     visitorId,
@@ -155,7 +146,6 @@ async function computeStrictFingerprint(visitorId: string): Promise<string> {
     // persisted value first), so existing device claims are undisturbed.
     `inst:${getInstallId()}`,
   ]
-  if (nativeId) signals.push(nativeId)
   return sha256hex(signals.join('||'))
 }
 
@@ -171,32 +161,47 @@ export async function getDeviceFingerprint(): Promise<string> {
   // Deduplicate concurrent callers (e.g. QR + PIN handlers racing on mount).
   if (pending) return pending
 
-  // Use the previously-persisted fingerprint if available so every call
-  // within this session returns IDENTICAL bytes. Recomputing in-session is
-  // both wasteful and dangerous — it can flip the bytes (e.g. when camera
-  // permission is granted between calls), breaking the server's per-event
-  // device claim (which key on the exact fingerprint string).
-  //
-  // The persisted value is refreshed only when nothing was stored before
-  // (genuine first run) or when explicitly invalidated by the caller via
-  // resetDeviceFingerprint().
-  const persisted = localStorage.getItem(LOCAL_KEY)
-  if (persisted) {
-    sessionStorage.setItem(SESSION_KEY, persisted)
-    return persisted
-  }
-
   pending = (async () => {
-    const { default: FingerprintJS } = await import('@fingerprintjs/fingerprintjs')
-    const agent = await FingerprintJS.load()
-    const { visitorId } = await agent.get()
-    const fp = await computeStrictFingerprint(visitorId)
-    sessionStorage.setItem(SESSION_KEY, fp)
-    localStorage.setItem(LOCAL_KEY, fp)
-    return fp
+    const nativeId = await nativeDeviceIdSignal()
+    if (nativeId) {
+      // The phone's own id, so a reinstall is still the same phone. 'app:' tells the server it isn't a browser.
+      const fp = `app:${await sha256hex(nativeId)}`
+      sessionStorage.setItem(SESSION_KEY, fp)
+      return fp
+    }
+    // Reuse what is stored: recomputing can give different bytes (e.g. once the camera is allowed), and the
+    // server would take that for another phone.
+    const local = localStorage.getItem(LOCAL_KEY) ?? await computeBrowserFingerprint()
+    localStorage.setItem(LOCAL_KEY, local)
+    const kept = await keptDeviceId(local)
+    if (!kept) return local // not cached: ask again next time
+    localStorage.setItem(LOCAL_KEY, kept)
+    sessionStorage.setItem(SESSION_KEY, kept)
+    return kept
   })().finally(() => { pending = null })
 
   return pending
+}
+
+async function computeBrowserFingerprint(): Promise<string> {
+  const { default: FingerprintJS } = await import('@fingerprintjs/fingerprintjs')
+  const agent = await FingerprintJS.load()
+  const { visitorId } = await agent.get()
+  return computeStrictFingerprint(visitorId)
+}
+
+/** The id this browser had before, even if its storage was wiped since (api/device-id.js). Null when offline. */
+async function keptDeviceId(id: string): Promise<string | null> {
+  try {
+    const res = await fetch('/api/device-id', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const kept = res.ok ? (await res.json())?.id : null
+    return typeof kept === 'string' && kept ? kept : null
+  } catch {
+    return null
+  }
 }
 
 /** Compute the fingerprint ahead of submit, but only when that cannot weaken

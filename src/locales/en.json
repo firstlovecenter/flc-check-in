@@ -1344,5 +1344,22 @@
       "noSavedFace": "This member has no saved face."
     },
     "checkInNow": "Check in with my face"
+  },
+  "phoneLock": {
+    "title": "Phone for check-in",
+    "notYours": "Your check-in is locked to another phone. Use that phone, or ask an admin to release it.",
+    "ofOther": "This phone is locked to {{name}}. Check in on your own phone, or ask an admin to release it.",
+    "ofOtherGeneric": "This phone is locked to another member. Check in on your own phone, or ask an admin to release it.",
+    "unknown": "We could not identify this phone. Try again.",
+    "own": "You can't release your own phone. Ask another admin.",
+    "notYourMember": "You can only release phones for people in churches you administer.",
+    "none": "This member has no locked phone.",
+    "release": {
+      "body": "Check-in is locked to the phone a member first uses. Release it when they change phones.",
+      "action": "Release phone",
+      "confirm": "Release this member's phone?",
+      "done": "Done. The next phone they check in with becomes theirs.",
+      "failed": "The phone could not be released. Check your connection and try again."
+    }
   }
 }

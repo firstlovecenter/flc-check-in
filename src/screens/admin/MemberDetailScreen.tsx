@@ -9,7 +9,7 @@ import { Badge } from '../../components/ui/badge'
 import { PaginationControls, useClientPagination } from '../../components/PaginationControls'
 import { cn } from '../../lib/utils'
 import {
-  clearMemberFace, getMemberProfile, listEventsAttendedByMember,
+  clearMemberFace, releaseMemberPhone, getMemberProfile, listEventsAttendedByMember,
 } from '../../utils/supabaseCheckins'
 import { getMemberById } from '../../utils/membersApi'
 import { getCurrentUser } from '../../utils/auth'
@@ -65,24 +65,35 @@ function roleAssignments(member: any) {
   return entries.sort((a, b) => HIERARCHY_KEYS.indexOf(a.level as typeof HIERARCHY_KEYS[number]) - HIERARCHY_KEYS.indexOf(b.level as typeof HIERARCHY_KEYS[number]))
 }
 
-/** Lets an admin clear a saved face, so the member can set it up again. The server checks whose member it is. */
-function FaceReset({ memberId }: { memberId: string }) {
+const PHONE_REASONS: Record<string, string> = {
+  phone_own: 'phoneLock.own',
+  phone_not_your_member: 'phoneLock.notYourMember',
+  phone_none: 'phoneLock.none',
+}
+
+/** An admin's one-off reset of something saved for this member. The server checks whose member it is. */
+function MemberReset({ title, text, act, reasonKey }: {
+  title: string
+  text: 'face.reset' | 'phoneLock.release'
+  act: () => Promise<any>
+  reasonKey: (reason?: string) => string | undefined
+}) {
   const { t } = useTranslation()
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
   const [problem, setProblem] = useState('')
   async function reset() {
-    if (!window.confirm(t('face.reset.confirm'))) return
+    if (!window.confirm(t(`${text}.confirm`))) return
     setState('busy')
     setProblem('')
-    const result = await clearMemberFace(memberId).catch(() => null)
+    const result = await act().catch(() => null)
     setState(result?.ok ? 'done' : 'idle')
-    if (!result?.ok) setProblem(t(faceReasonKey(result?.reason) ?? 'face.reset.failed'))
+    if (!result?.ok) setProblem(t(reasonKey(result?.reason) ?? `${text}.failed`))
   }
   return (
-    <Section title={t('face.setup.row')}>
-      <p className='m-0 mb-3 text-sm text-muted-foreground'>{t('face.reset.body')}</p>
-      <Button type='button' variant='outline' disabled={state === 'busy' || state === 'done'} onClick={reset}>{t('face.reset.action')}</Button>
-      {state === 'done' && <p role='status' className='m-0 mt-2 text-sm text-success'>{t('face.reset.done')}</p>}
+    <Section title={title}>
+      <p className='m-0 mb-3 text-sm text-muted-foreground'>{t(`${text}.body`)}</p>
+      <Button type='button' variant='outline' disabled={state === 'busy' || state === 'done'} onClick={reset}>{t(`${text}.action`)}</Button>
+      {state === 'done' && <p role='status' className='m-0 mt-2 text-sm text-success'>{t(`${text}.done`)}</p>}
       {problem && <p role='alert' className='m-0 mt-2 text-sm text-destructive'>{problem}</p>}
     </Section>
   )
@@ -199,7 +210,12 @@ export default function MemberDetailScreen() {
               </div>
             </Section>
 
-            {getCurrentUser()?.isAdmin && <FaceReset memberId={memberId} />}
+            {getCurrentUser()?.isAdmin && (
+              <>
+                  <MemberReset title={t('phoneLock.title')} text='phoneLock.release' act={() => releaseMemberPhone(memberId)} reasonKey={(reason) => PHONE_REASONS[reason ?? '']} />
+                  <MemberReset title={t('face.setup.row')} text='face.reset' act={() => clearMemberFace(memberId)} reasonKey={faceReasonKey} />
+              </>
+            )}
 
             {/* Attendance */}
             <Section title={`${t('profile.attendanceStats')} (${events.length})`}>

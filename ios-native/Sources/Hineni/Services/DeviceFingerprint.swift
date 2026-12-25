@@ -17,7 +17,10 @@ enum DeviceFingerprint {
         return fresh
     }
 
-    static func getFingerprint() -> String {
+    /// Kept in the Keychain, so a reinstall is still the same phone. "app:" tells the server it isn't a browser.
+    static func getFingerprint() -> String { "app:" + storedHash() }
+
+    private static func storedHash() -> String {
         if let cached { return cached }
         if let persisted = KeychainStore.get(KeychainKeys.deviceFingerprint), !persisted.isEmpty {
             cached = persisted

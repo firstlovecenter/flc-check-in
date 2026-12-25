@@ -1341,5 +1341,22 @@
       "noSavedFace": "Ce membre n’a pas de visage enregistré."
     },
     "checkInNow": "Pointer avec mon visage"
+  },
+  "phoneLock": {
+    "title": "Téléphone pour le pointage",
+    "notYours": "Votre pointage est lié à un autre téléphone. Utilisez ce téléphone ou demandez à un administrateur de le libérer.",
+    "ofOther": "Ce téléphone est lié à {{name}}. Pointez avec votre propre téléphone ou demandez à un administrateur de le libérer.",
+    "ofOtherGeneric": "Ce téléphone est lié à un autre membre. Pointez avec votre propre téléphone ou demandez à un administrateur de le libérer.",
+    "unknown": "Nous n’avons pas pu identifier ce téléphone. Réessayez.",
+    "own": "Vous ne pouvez pas libérer votre propre téléphone. Demandez à un autre administrateur.",
+    "notYourMember": "Vous ne pouvez libérer que les téléphones des personnes des églises que vous administrez.",
+    "none": "Ce membre n’a pas de téléphone lié.",
+    "release": {
+      "body": "Le pointage est lié au premier téléphone utilisé par le membre. Libérez-le quand il change de téléphone.",
+      "action": "Libérer le téléphone",
+      "confirm": "Libérer le téléphone de ce membre ?",
+      "done": "C’est fait. Le prochain téléphone avec lequel il pointe devient le sien.",
+      "failed": "Le téléphone n’a pas pu être libéré. Vérifiez votre connexion et réessayez."
+    }
   }
 }

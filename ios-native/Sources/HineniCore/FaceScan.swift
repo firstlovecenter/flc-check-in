@@ -1,5 +1,28 @@
 import Foundation
 
+/// Check-in is locked to one phone per person.
+public enum PhoneLock {
+    /// Nil when the refusal isn't about the phone.
+    public static func message(for reason: String?, owner: String? = nil) -> String? {
+        switch reason {
+        case "phone_not_yours": return "Your check-in is locked to another phone. Use that phone, or ask an admin to release it."
+        case "phone_of_other":
+            guard let owner, !owner.isEmpty else { return "This phone is locked to another member. Check in on your own phone, or ask an admin to release it." }
+            return "This phone is locked to \(owner). Check in on your own phone, or ask an admin to release it."
+        case "phone_unknown": return "We could not identify this phone. Try again."
+        case "phone_own": return "You can't release your own phone. Ask another admin."
+        case "phone_not_your_member": return "You can only release phones for people in churches you administer."
+        case "phone_none": return "This member has no locked phone."
+        default: return nil
+        }
+    }
+
+    /// Refusals that trying again on this phone can't fix.
+    public static func isFinal(_ reason: String?) -> Bool {
+        ["device_already_used", "phone_not_yours", "phone_of_other"].contains(reason)
+    }
+}
+
 /// A finished scan from the camera page: 128 numbers per template. No photo leaves the page.
 public struct FaceScan: Sendable, Equatable {
     public let templates: [[Double]]

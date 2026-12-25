@@ -1526,6 +1526,9 @@ export const enrolFace = (templates: number[][]) => faceRpc('face_enrol', { p_te
 /** Admins only, for a member of a church they administer. Leaders can't clear their own. */
 export const clearMemberFace = (memberId: string) => faceRpc('face_delete', { p_member_id: memberId })
 
+/** Admins only. The member's next check-in then locks to the phone they use. */
+export const releaseMemberPhone = (memberId: string) => faceRpc('device_release', { p_member_id: memberId })
+
 export const faceCheckIn = ({ eventId, member, template, lat, lng, fingerprint }: {
   eventId: string
   member: { id: string; name?: string | null; role?: string | null; unitName?: string | null }

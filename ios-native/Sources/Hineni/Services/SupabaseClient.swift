@@ -785,6 +785,11 @@ actor SupabaseClient {
         await checkInResult("face_delete", params: ["p_member_id": memberId]).result
     }
 
+    /// Admins only. The member's next check-in then locks to the phone they use.
+    func releasePhone(memberId: String) async -> SubmitCheckInResult {
+        await checkInResult("device_release", params: ["p_member_id": memberId]).result
+    }
+
     /// At a manager's device: the server finds who this is.
     func entranceFaceCheckIn(
         eventId: String, scan: FaceScan, position: LatLng, fingerprint: String

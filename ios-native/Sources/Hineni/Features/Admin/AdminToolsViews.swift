@@ -430,7 +430,8 @@ struct MemberDetailView: View {
                 }
             }
             if appState.currentUser?.isAdmin == true || appState.currentUser?.isSuperAdmin == true {
-                ClearFaceSection(memberId: member.id)
+                MemberResetSection.phone(member.id)
+                MemberResetSection.face(member.id)
             }
         }
         .navigationTitle(tr(member.fullName))
@@ -440,43 +441,63 @@ struct MemberDetailView: View {
     }
 }
 
-/// Lets an admin clear a saved face so the member can set it up again. Leaders can't clear their own.
-private struct ClearFaceSection: View {
-    let memberId: String
+/// An admin's one-off reset of something saved for a member. The server checks whose member it is.
+private struct MemberResetSection: View {
+    let title: String
+    let footer: String
+    let action: String
+    let question: String
+    let doneText: String
+    let failedText: String
+    let act: () async -> SubmitCheckInResult
     @State private var isConfirming = false
     @State private var isWorking = false
     @State private var isDone = false
     @State private var problem: String?
 
+    static func phone(_ memberId: String) -> Self {
+        Self(
+            title: "Phone for check-in", footer: "Check-in is locked to the phone a member first uses. Release it when they change phones.",
+            action: "Release phone", question: "Release this member's phone?", doneText: "Done. The next phone they check in with becomes theirs.",
+            failedText: "The phone could not be released. Check your connection and try again."
+        ) { await SupabaseClient.shared.releasePhone(memberId: memberId) }
+    }
+
+    static func face(_ memberId: String) -> Self {
+        Self(
+            title: "Face check-in", footer: "The member can then set up their face again.",
+            action: "Clear Saved Face", question: "Clear this member's saved face?", doneText: "Done. This member has no saved face now.",
+            failedText: "The saved face could not be cleared. Check your connection and try again."
+        ) { await SupabaseClient.shared.clearFace(memberId: memberId) }
+    }
+
     var body: some View {
         Section {
-            Button(tr("Clear Saved Face"), role: .destructive) { isConfirming = true }
+            Button(tr(action), role: .destructive) { isConfirming = true }
                 .disabled(isWorking || isDone)
-                .confirmationDialog(tr("Clear this member's saved face?"), isPresented: $isConfirming, titleVisibility: .visible) {
-                    Button(tr("Clear Saved Face"), role: .destructive) { Task { await clear() } }
+                .confirmationDialog(tr(question), isPresented: $isConfirming, titleVisibility: .visible) {
+                    Button(tr(action), role: .destructive) { Task { await run() } }
                 }
             if isDone {
-                Text(tr("Done. This member has no saved face now.")).font(.caption).foregroundStyle(HineniTheme.present)
+                Text(tr(doneText)).font(.caption).foregroundStyle(HineniTheme.present)
             }
             if let problem {
                 Text(tr(problem)).font(.caption).foregroundStyle(.red)
             }
         } header: {
-            Text(tr("Face check-in"))
+            Text(tr(title))
         } footer: {
-            Text(tr("The member can then set up their face again."))
+            Text(tr(footer))
         }
     }
 
-    private func clear() async {
+    private func run() async {
         isWorking = true
         problem = nil
-        let result = await SupabaseClient.shared.clearFace(memberId: memberId)
+        let result = await act()
         isWorking = false
         isDone = result.ok
-        if !result.ok {
-            problem = FaceScan.message(for: result.reason) ?? "The saved face could not be cleared. Check your connection and try again."
-        }
+        if !result.ok { problem = FaceScan.message(for: result.reason) ?? PhoneLock.message(for: result.reason) ?? failedText }
     }
 }
 

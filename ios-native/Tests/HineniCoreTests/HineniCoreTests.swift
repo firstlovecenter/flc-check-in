@@ -449,4 +449,13 @@ final class HineniCoreTests: XCTestCase {
         let readable = NSError(domain: "x", code: 1, userInfo: [NSLocalizedDescriptionKey: "Only an admin can edit this event"])
         XCTAssertEqual(readable.userMessage, "Only an admin can edit this event")
     }
+
+    func testPhoneLockRefusals() {
+        XCTAssertEqual(PhoneLock.message(for: "phone_of_other", owner: "Ama Owusu"), "This phone is locked to Ama Owusu. Check in on your own phone, or ask an admin to release it.")
+        XCTAssertEqual(PhoneLock.message(for: "phone_of_other"), PhoneLock.message(for: "phone_of_other", owner: ""))
+        XCTAssertNil(PhoneLock.message(for: "wrong_pin"))
+        XCTAssertTrue(PhoneLock.isFinal("phone_not_yours"))
+        XCTAssertFalse(PhoneLock.isFinal("wrong_pin"))
+        XCTAssertFalse(PhoneLock.isFinal(nil))
+    }
 }

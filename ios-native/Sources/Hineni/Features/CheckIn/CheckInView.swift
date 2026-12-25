@@ -329,7 +329,7 @@ struct CheckInView: View {
             }
             Haptics.error()
             let message = Self.message(for: res)
-            guard res.reason == "device_already_used" else { return message }
+            guard PhoneLock.isFinal(res.reason) else { return message }
             hardErrorMessage = message
             return nil
         } catch {
@@ -340,7 +340,7 @@ struct CheckInView: View {
 
     /// Plain wording for any check-in the server refused.
     static func message(for res: SubmitCheckInResult) -> String {
-        if let message = FaceScan.message(for: res.reason) { return message }
+        if let message = FaceScan.message(for: res.reason) ?? PhoneLock.message(for: res.reason, owner: res.claimedByName) { return message }
         switch res.reason {
         case "outside_fence", "outside_geofence":
             return "Your GPS location is outside the event geofence. Move closer to the venue and refresh GPS."

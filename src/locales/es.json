@@ -1335,5 +1335,22 @@
       "noSavedFace": "Este miembro no tiene una cara guardada."
     },
     "checkInNow": "Registrarme con mi cara"
+  },
+  "phoneLock": {
+    "title": "Teléfono para el registro",
+    "notYours": "Tu registro está vinculado a otro teléfono. Usa ese teléfono o pide a un administrador que lo libere.",
+    "ofOther": "Este teléfono está vinculado a {{name}}. Regístrate en tu propio teléfono o pide a un administrador que lo libere.",
+    "ofOtherGeneric": "Este teléfono está vinculado a otro miembro. Regístrate en tu propio teléfono o pide a un administrador que lo libere.",
+    "unknown": "No pudimos identificar este teléfono. Inténtalo de nuevo.",
+    "own": "No puedes liberar tu propio teléfono. Pídeselo a otro administrador.",
+    "notYourMember": "Solo puedes liberar teléfonos de personas de las iglesias que administras.",
+    "none": "Este miembro no tiene un teléfono vinculado.",
+    "release": {
+      "body": "El registro queda vinculado al primer teléfono que usa el miembro. Libéralo cuando cambie de teléfono.",
+      "action": "Liberar teléfono",
+      "confirm": "¿Liberar el teléfono de este miembro?",
+      "done": "Listo. El próximo teléfono con el que se registre será el suyo.",
+      "failed": "No se pudo liberar el teléfono. Revisa tu conexión e inténtalo de nuevo."
+    }
   }
 }
