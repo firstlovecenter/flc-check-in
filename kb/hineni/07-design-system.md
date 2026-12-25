@@ -63,3 +63,13 @@ Do not use pink for “live” attendance dots — green pulse on home event car
 ## Feature accents (scope badges)
 
 Tailwind: `bg-members`, `bg-churches`, `bg-arrivals`, etc. — see `TopBar` `LEVEL_BADGE` map.
+
+## Languages in the native apps
+
+iOS and FLC One share one dictionary: `ios-native/Sources/AppLanguage` (mirrored in both iOS repos; Android has
+`core/Tr.kt` and `assets/i18n`). English text is the key, so new English text needs a line in `es/fr/de/pt.json` of
+all three repos, otherwise it stays English. `greetings.json` holds the greetings of this website
+(`LeaderHomeScreen`) and of the portal; the same person gets the same greeting on the web and in the app.
+Church names, people's names and exported files are not translated.
+
+In FLC One, profile, language, appearance, sign-in and sign-out are only in the account sheet behind the initials.

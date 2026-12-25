@@ -1686,6 +1686,7 @@
 "verify pin & check in": "PIN prüfen und einchecken",
 "verifying qr": "QR wird geprüft",
 "version": "Version",
+"version {0}": "Version {0}",
 "view": "Ansehen",
 "view dashboard": "Übersicht ansehen",
 "view event dashboard": "Veranstaltungsübersicht ansehen",

@@ -1,4 +1,4 @@
--- Undoes 20261225003000_event_figures_and_creator_face_checkin.sql.
+-- Undoes 20261225022749_event_figures_and_creator_face_checkin.sql.
 create or replace function public.get_event_dashboard_stats(
   p_event_id uuid,
   p_member_ids text[] default null,

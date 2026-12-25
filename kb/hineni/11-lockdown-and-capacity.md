@@ -33,7 +33,7 @@ or venue screens. Working versions: Hineni iOS and Android
 Since `20261224234824_face_checkin`, biometric check-in also needs Hineni iOS 1.3.0, Hineni Android 1.3.0,
 FLC One iOS 1.4.0 or FLC One Android 1.5.0. Older versions keep every other method.
 
-`20261225003000_event_figures_and_creator_face_checkin` goes live **before** the website and apps that use it
+`20261225022749_event_figures_and_creator_face_checkin` is live; the website and apps that use it follow
 (Hineni 1.4.0, FLC One iOS 1.5.0, FLC One Android 1.6.0). Older native apps keep working, but reload lists of more
 than 1,000 people without end.
 

@@ -1825,7 +1825,7 @@ export interface ScopeRollupRow {
   attended: number
 }
 
-/** Per-sub-scope attendance, grouped in Postgres (migration 20261225003000).
+/** Per-sub-scope attendance, grouped in Postgres (migration 20261225022749).
  *  Someone who belongs to two sub-churches is counted in both, so a row always
  *  equals the list it opens and the rows can add up to more than the total.
  *  Deliberately server-side: the old client-side breakdown needed the whole
